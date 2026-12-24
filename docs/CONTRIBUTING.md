@@ -1,6 +1,6 @@
-# Contributing to CodeforcesSync
+# Contributing to CF2Git
 
-Thank you for investing your time in contributing to CodeforcesSync. This document provides guidelines and expectations for contributions.
+Thank you for investing your time in contributing to CF2Git. This document provides guidelines and expectations for contributions.
 
 ## Code of Conduct
 
@@ -12,7 +12,7 @@ Read the [Engineering Constitution](ENGINEERING_CONSTITUTION.md) before starting
 
 - **Never break production** — Preserve existing sync, upload, streak, and detection behavior.
 - **Small incremental changes** — One commit does one thing.
-- **Backward compatibility first** — Old import paths must resolve until the cleanup phase.
+- **Backward compatibility first** — Preserve runtime contracts; remove a compatibility barrel only after confirming it has no consumers.
 - **Pure functions whenever possible** — Side effects pushed to edges of the system.
 
 ## Getting Started
@@ -21,7 +21,7 @@ Read the [Engineering Constitution](ENGINEERING_CONSTITUTION.md) before starting
 
 - Node.js 18+
 - npm 9+
-- Google Chrome 102+ / Microsoft Edge 102+ / Mozilla Firefox 128+
+- Google Chrome 102+ / Microsoft Edge 102+ / Mozilla Firefox 140+
 
 ### Setup
 
@@ -33,9 +33,10 @@ npm run build           # Chrome / Edge
 npm run build:firefox   # Firefox
 ```
 
-Load `dist/` as an unpacked extension:
+Each build replaces `dist/`; load one browser target at a time:
 - **Chrome:** `chrome://extensions` → Developer mode → Load unpacked
 - **Edge:** `edge://extensions` → Developer mode → Load unpacked
+- **Firefox 140+:** `about:debugging#/runtime/this-firefox` → Load Temporary Add-on
 - **Firefox:** `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → select `dist/manifest.json`
 
 ## Development Workflow

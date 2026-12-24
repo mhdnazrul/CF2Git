@@ -1,6 +1,6 @@
 # Repository Validation
 
-CodeforcesSync validates the GitHub repository URL before saving it. Validation ensures the repository is reachable and properly formatted.
+CF2Git validates the GitHub repository URL before saving it. Validation ensures the repository is reachable and properly formatted.
 
 ## URL Normalization
 

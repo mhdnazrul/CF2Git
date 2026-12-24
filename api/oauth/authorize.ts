@@ -1,36 +1,60 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
-  OAUTH_SCOPE,
   GITHUB_AUTH_URL,
+  OAUTH_SCOPE,
+  createOAuthNonce,
+  createPkceChallenge,
+  getOAuthCallbackUrl,
+  isValidCodeVerifier,
+  isValidExtensionState,
   isValidRedirectUri,
-  encodeState,
-  buildCallbackUrl,
+  serializeOAuthCookie,
 } from "./_utils.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
+
   const {
-    redirect_uri,
-    state,
-    code_challenge,
-    code_challenge_method,
-    code_verifier,
+    redirect_uri: redirectUri,
+    state: extensionState,
+    code_challenge: codeChallenge,
+    code_challenge_method: codeChallengeMethod,
+    code_verifier: codeVerifier,
   } = req.query;
 
   if (
-    typeof redirect_uri !== "string" ||
-    typeof state !== "string" ||
-    typeof code_challenge !== "string" ||
-    typeof code_verifier !== "string"
+    typeof redirectUri !== "string" ||
+    typeof extensionState !== "string" ||
+    typeof codeChallenge !== "string" ||
+    typeof codeVerifier !== "string"
   ) {
-    return res.status(400).json({ error: "Missing required parameters: redirect_uri, state, code_challenge, code_verifier" });
+    return res.status(400).json({
+      error: "Missing required OAuth parameters",
+    });
   }
 
-  if (!isValidRedirectUri(redirect_uri)) {
+  if (!isValidRedirectUri(redirectUri)) {
     return res.status(400).json({ error: "Invalid redirect_uri" });
   }
 
-  if (code_challenge_method !== "S256") {
-    return res.status(400).json({ error: "Only S256 code_challenge_method is supported" });
+  if (!isValidExtensionState(extensionState)) {
+    return res.status(400).json({ error: "Invalid OAuth state" });
+  }
+
+  if (
+    codeChallengeMethod !== "S256" ||
+    !isValidCodeVerifier(codeVerifier) ||
+    codeChallenge !== createPkceChallenge(codeVerifier)
+  ) {
+    return res.status(400).json({ error: "Invalid PKCE parameters" });
+  }
+
+  const callbackUrl = getOAuthCallbackUrl();
+  if (!callbackUrl) {
+    return res.status(500).json({
+      error: "OAUTH_CALLBACK_URL must be configured as an HTTPS callback URL",
+    });
   }
 
   const clientId = process.env.GITHUB_CLIENT_ID;
@@ -38,17 +62,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(500).json({ error: "GITHUB_CLIENT_ID not configured" });
   }
 
-  const callbackUrl = buildCallbackUrl(req);
-  const brokerState = encodeState(state, redirect_uri, code_verifier);
+  const nonce = createOAuthNonce();
+  res.setHeader(
+    "Set-Cookie",
+    serializeOAuthCookie({
+      nonce,
+      extensionState,
+      redirectUri,
+      codeVerifier,
+      codeChallenge,
+      createdAt: Date.now(),
+    }),
+  );
 
   const githubUrl =
     `${GITHUB_AUTH_URL}` +
     `?client_id=${encodeURIComponent(clientId)}` +
     `&redirect_uri=${encodeURIComponent(callbackUrl)}` +
     `&scope=${OAUTH_SCOPE}` +
-    `&state=${encodeURIComponent(brokerState)}` +
-    `&code_challenge=${encodeURIComponent(code_challenge)}` +
+    `&state=${encodeURIComponent(nonce)}` +
+    `&code_challenge=${encodeURIComponent(codeChallenge)}` +
     `&code_challenge_method=S256`;
 
-  res.redirect(307, githubUrl);
+  return res.redirect(307, githubUrl);
 }

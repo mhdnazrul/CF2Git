@@ -190,7 +190,7 @@ async function fetchSubmissionsDualTier(
 
 async function processSubmissions(
   acceptedSubmissions: Submission[],
-  synced: string[],
+  synced: Set<string>,
   settings: AppSettings,
   services: SyncServices,
   storage: SyncStorage,
@@ -198,7 +198,7 @@ async function processSubmissions(
   for (const sub of [...acceptedSubmissions].reverse()) {
     const submissionId = sub.id.toString();
 
-    if (synced.includes(submissionId)) continue;
+    if (synced.has(submissionId)) continue;
 
     if (
       !sub.problem?.index ||
@@ -257,8 +257,18 @@ async function processSubmissions(
 
     if (success) {
       console.log(`CodeforcesSync: ✅ Synced ${submissionId} to GitHub`);
-      synced.push(submissionId);
-      await storage.saveSettings({ syncedSubmissions: synced });
+      try {
+        await storage.saveSettings({
+          syncedSubmissions: [...synced, submissionId],
+        });
+      } catch (error: unknown) {
+        console.error(
+          `CodeforcesSync: Upload succeeded for ${submissionId}, but its sync state could not be saved.`,
+          error,
+        );
+        throw error;
+      }
+      synced.add(submissionId);
       await updateStreak(storage);
       services.notify("SYNC_SUCCESS");
     } else {
@@ -345,7 +355,7 @@ export async function runSync(
       return;
     }
 
-    const synced = [...(settings.syncedSubmissions || [])];
+    const synced = new Set(settings.syncedSubmissions || []);
     await processSubmissions(acceptedSubmissions, synced, settings, services, storage);
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);

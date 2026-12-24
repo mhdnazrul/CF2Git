@@ -90,11 +90,11 @@ async function fetchAndCompute(handle: string): Promise<CfStats> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
-  let statusRes: Response;
-  let infoRes: Response;
+  let statusJson: unknown;
+  let infoJson: unknown;
 
   try {
-    [statusRes, infoRes] = await Promise.all([
+    const [statusRes, infoRes] = await Promise.all([
       fetch(
         `https://codeforces.com/api/user.status?handle=${encodeURIComponent(handle)}&from=1&count=100000`,
         { signal: controller.signal }
@@ -104,31 +104,40 @@ async function fetchAndCompute(handle: string): Promise<CfStats> {
         { signal: controller.signal }
       ),
     ]);
-    clearTimeout(timer);
+
+    if (!statusRes.ok) {
+      const body = await statusRes.json().catch(() => ({}));
+      if (controller.signal.aborted) {
+        throw new Error("Codeforces API request timed out");
+      }
+      throw new Error(
+        body?.comment || `Codeforces API user.status returned ${statusRes.status}`
+      );
+    }
+    if (!infoRes.ok) {
+      const body = await infoRes.json().catch(() => ({}));
+      if (controller.signal.aborted) {
+        throw new Error("Codeforces API request timed out");
+      }
+      throw new Error(
+        body?.comment || `Codeforces API user.info returned ${infoRes.status}`
+      );
+    }
+
+    [statusJson, infoJson] = await Promise.all([
+      statusRes.json(),
+      infoRes.json(),
+    ]);
   } catch (err) {
-    clearTimeout(timer);
+    const timedOut = controller.signal.aborted;
     controller.abort();
-    if (err instanceof DOMException && err.name === "AbortError") {
+    if (timedOut || (err instanceof DOMException && err.name === "AbortError")) {
       throw new Error("Codeforces API request timed out");
     }
     throw err;
+  } finally {
+    clearTimeout(timer);
   }
-
-  if (!statusRes.ok) {
-    const body = await statusRes.json().catch(() => ({}));
-    throw new Error(
-      body?.comment || `Codeforces API user.status returned ${statusRes.status}`
-    );
-  }
-  if (!infoRes.ok) {
-    const body = await infoRes.json().catch(() => ({}));
-    throw new Error(
-      body?.comment || `Codeforces API user.info returned ${infoRes.status}`
-    );
-  }
-
-  const statusJson: unknown = await statusRes.json();
-  const infoJson: unknown = await infoRes.json();
 
   if (!validateStatusResponse(statusJson)) {
     throw new Error(

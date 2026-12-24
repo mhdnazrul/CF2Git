@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Create a report to help improve CodeforcesSync
+about: Create a report to help improve CF2Git
 title: "[Bug] "
 labels: bug
 assignees: ""
@@ -32,7 +32,7 @@ If applicable, add screenshots to help explain the issue.
 
 - Browser: Chrome / Edge / Firefox (circle one)
 - Browser version: [e.g. 125 / 128]
-- CodeforcesSync version: [e.g. 0.0.0]
+- CF2Git version: [e.g. 0.0.0]
 - OS: [e.g. Windows 11, macOS 14]
 
 ## Extension Logs

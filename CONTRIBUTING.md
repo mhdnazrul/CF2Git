@@ -21,7 +21,7 @@ Read the [Engineering Constitution](docs/ENGINEERING_CONSTITUTION.md) before sta
 
 - Node.js 18+
 - npm 9+
-- Google Chrome 102+ / Microsoft Edge 102+ / Mozilla Firefox 128+
+- Google Chrome 102+ / Microsoft Edge 102+ / Mozilla Firefox 140+
 
 ### Setup
 

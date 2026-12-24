@@ -15,109 +15,168 @@ export default function DashboardScreen({ onTabChange }: { onTabChange: (tab: "d
 
   if (!stats) return null;
 
-  const bestStreakDisplay = stats.bestStreak > 0 ? `${stats.bestStreak} Days` : "--";
+  const bestStreakDisplay = stats.bestStreak > 0
+    ? `${stats.bestStreak} ${stats.bestStreak === 1 ? "Day" : "Days"}`
+    : "--";
+  const configured = Boolean(settings?.githubToken && settings?.githubRepo && settings?.codeforcesHandle);
+  const verdictSegments = cfStats
+    ? [
+        { label: "AC", count: cfStats.accepted, color: "bg-verdict-accepted" },
+        { label: "WA", count: cfStats.wrongAnswer, color: "bg-verdict-wrong-answer" },
+        { label: "TLE", count: cfStats.timeLimitExceeded, color: "bg-verdict-time-limit" },
+        { label: "RTE", count: cfStats.runtimeError, color: "bg-verdict-runtime" },
+        { label: "MLE", count: cfStats.memoryLimitExceeded, color: "bg-verdict-memory-limit" },
+        { label: "CE", count: cfStats.compilationError, color: "bg-verdict-compilation" },
+      ]
+    : [];
+  const categorizedSubmissions = verdictSegments.reduce((total, segment) => total + segment.count, 0);
+  const verdictBarTotal = Math.max(cfStats?.totalSubmissions ?? 0, categorizedSubmissions, 1);
+  const otherSubmissions = Math.max((cfStats?.totalSubmissions ?? 0) - categorizedSubmissions, 0);
+  const streakDayLabel = stats.currentStreak === 1 ? "Day" : "Days";
 
   return (
-    <div className="flex flex-col h-full bg-[#F4F4F5]">
+    <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
       <Header activeTab="dashboard" onTabChange={onTabChange} ghRepoPath={settings?.githubRepo?.includes("/") ? settings.githubRepo : (settings?.githubUsername && settings?.githubRepo ? `${settings.githubUsername}/${settings.githubRepo}` : undefined)} cfHandle={settings?.codeforcesHandle} />
-      
-      <div className="flex-1 flex flex-col justify-between overflow-hidden p-3 min-h-0">
-        <Card className="flex-1 min-h-0 flex flex-col justify-center mb-3">
-          <div className="flex justify-between items-center mb-3 px-2">
-            <div className="text-center">
-              <p className="font-mono text-[11px] text-gray-700">Current Streak</p>
-              <p className="font-mono text-2xl font-bold mt-0.5">{stats.currentStreak} Days</p>
-            </div>
-            <div className="text-center">
-              <p className="font-mono text-[11px] text-gray-700">Best Streak</p>
-              <p className="font-mono text-2xl font-bold mt-0.5">{bestStreakDisplay}</p>
-            </div>
+
+      <main className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3">
+        <div className="space-y-3">
+          <div className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] ${configured ? "border-success/30 bg-success/10 text-success" : "border-border bg-surface text-muted"}`}>
+            <span className={`h-2 w-2 rounded-full ${configured ? "bg-success" : "bg-muted"}`} />
+            <span>{configured ? "Ready to sync" : "Setup incomplete"}</span>
           </div>
 
-          <div className="flex justify-between items-center px-1">
-            {stats.weeklyProgress.map((day, i) => (
-              <div key={i} className="flex flex-col items-center gap-1">
-                <span className="font-mono text-xl font-bold">{day.day}</span>
-                <div className={`w-7 h-7 rounded-full flex items-center justify-center
-                  ${day.isFuture 
-                    ? "border border-dashed border-gray-400" 
-                    : day.solved 
-                      ? "bg-[#00C853] text-white" 
-                      : "bg-[#EF4444] text-white"
-                  }
-                `}>
-                  {!day.isFuture && (
-                    day.solved ? (
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                      </svg>
-                    ) : (
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    )
+          <Card className="space-y-4">
+            <div className="flex items-center justify-between px-1">
+              <div>
+                <p className="text-[11px] text-muted">Current Streak</p>
+                <p className="mt-0.5 font-mono text-2xl font-bold">{stats.currentStreak} {streakDayLabel}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-[11px] text-muted">Best Streak</p>
+                <p className="mt-0.5 font-mono text-2xl font-bold">{bestStreakDisplay}</p>
+              </div>
+            </div>
+
+            <div className="flex justify-between px-1">
+              {stats.weeklyProgress.map((day, i) => (
+                <div key={i} className="flex flex-col items-center gap-2">
+                  <span className="text-[11px] font-medium text-muted">{day.day}</span>
+                  <div
+                    title={`${day.day}: ${day.isFuture ? "upcoming" : day.solved ? "solved" : "not solved"}`}
+                    aria-label={`${day.day}: ${day.isFuture ? "upcoming" : day.solved ? "solved" : "not solved"}`}
+                    className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                      day.isFuture
+                        ? "border border-dashed border-border"
+                        : day.solved
+                          ? "bg-verdict-accepted text-white"
+                          : "bg-surface-muted text-muted"
+                    } ${day.isToday ? "ring-2 ring-success ring-offset-2 ring-offset-card" : ""}`}
+                  >
+                    {!day.isFuture && (
+                      day.solved ? (
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                        </svg>
+                      ) : (
+                        <span aria-hidden="true" className="text-sm leading-none">−</span>
+                      )
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card
+            title={
+              <div className="flex items-center justify-between gap-2">
+                <span>Codeforces Stats</span>
+                {settings?.codeforcesHandle && (
+                  <span className="rounded-full bg-surface-muted px-2 py-1 text-[10px] font-medium text-muted">
+                    @{settings.codeforcesHandle}
+                  </span>
+                )}
+              </div>
+            }
+          >
+            {cfStatsLoading && !cfStats ? (
+              <div role="status" className="flex items-center justify-center gap-2 py-5 text-muted">
+                <svg className="h-5 w-5 animate-spin text-primary" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                <span className="text-[11px]">Loading statistics...</span>
+              </div>
+            ) : cfStatsError && !cfStats ? (
+              <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-3 text-center">
+                <p className="text-[11px] text-danger mb-2">{cfStatsError}</p>
+                <button type="button" onClick={refreshCfStats} className="text-[11px] font-semibold text-primary hover:underline">
+                  Retry
+                </button>
+              </div>
+            ) : cfStats ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div className="flex items-center justify-between rounded-lg bg-surface-muted px-2.5 py-2">
+                    <span className="text-muted">Rating</span>
+                    <span className="font-mono font-bold">{cfStats.currentRating ?? "N/A"}{cfStats.maxRating != null ? ` (max: ${cfStats.maxRating})` : ""}</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg bg-surface-muted px-2.5 py-2">
+                    <span className="text-muted">Rank</span>
+                    <span className="font-mono font-bold text-success">{cfStats.currentRank ?? "N/A"}{cfStats.maxRank ? ` (max: ${cfStats.maxRank})` : ""}</span>
+                  </div>
+                </div>
+
+                <div role="img" aria-label="Submission verdict breakdown" className="flex h-2 overflow-hidden rounded-full bg-surface-muted">
+                  {verdictSegments.map((segment) => segment.count > 0 && (
+                    <span
+                      key={segment.label}
+                      title={`${segment.label}: ${segment.count}`}
+                      className={segment.color}
+                      style={{ width: `${(segment.count / verdictBarTotal) * 100}%` }}
+                    />
+                  ))}
+                  {otherSubmissions > 0 && (
+                    <span
+                      title={`Other: ${otherSubmissions}`}
+                      className="bg-verdict-other"
+                      style={{ width: `${(otherSubmissions / verdictBarTotal) * 100}%` }}
+                    />
                   )}
                 </div>
-              </div>
-            ))}
-          </div>
-        </Card>
 
-        <Card title="Statistics Section" className="flex-1 min-h-0 flex flex-col overflow-y-auto">
-          {cfStatsLoading && !cfStats ? (
-            <div className="flex items-center justify-center py-4">
-              <svg className="animate-spin h-5 w-5 text-[#00C853] mr-2" viewBox="0 0 24 24" fill="none">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-              <span className="font-mono text-[11px] text-gray-500">Loading statistics...</span>
-            </div>
-          ) : cfStatsError && !cfStats ? (
-            <div className="text-center py-4">
-              <p className="font-mono text-[11px] text-red-500 mb-2">{cfStatsError}</p>
-              <button onClick={refreshCfStats} className="font-mono text-[11px] text-blue-600 hover:underline">
-                Retry
-              </button>
-            </div>
-          ) : cfStats ? (
-            <div className="font-mono text-[11px] leading-relaxed space-y-2">
-              <div className="flex items-center justify-between bg-gray-50 rounded px-2 py-1.5">
-                <span className="text-gray-600">Rating</span>
-                <span className="font-bold">{cfStats.currentRating ?? "N/A"}{cfStats.maxRating != null ? ` (max: ${cfStats.maxRating})` : ""}</span>
+                <div className="grid grid-cols-4 gap-x-2 gap-y-2 text-center">
+                  <div><p className="text-[10px] text-muted">Total</p><p className="font-mono text-sm font-bold">{cfStats.totalSubmissions}</p></div>
+                  <div><p className="text-[10px] text-muted">AC</p><p className="font-mono text-sm font-bold text-verdict-accepted">{cfStats.accepted}</p></div>
+                  <div><p className="text-[10px] text-muted">WA</p><p className="font-mono text-sm font-bold text-verdict-wrong-answer">{cfStats.wrongAnswer}</p></div>
+                  <div><p className="text-[10px] text-muted">TLE</p><p className="font-mono text-sm font-bold text-verdict-time-limit">{cfStats.timeLimitExceeded}</p></div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-x-2 gap-y-1 border-t border-border pt-2 text-[10px]">
+                  <div className="flex justify-between"><span className="text-muted">RTE</span><span className="font-bold text-verdict-runtime">{cfStats.runtimeError}</span></div>
+                  <div className="flex justify-between"><span className="text-muted">MLE</span><span className="font-bold text-verdict-memory-limit">{cfStats.memoryLimitExceeded}</span></div>
+                  <div className="flex justify-between"><span className="text-muted">CE</span><span className="font-bold text-verdict-compilation">{cfStats.compilationError}</span></div>
+                  <div className="flex justify-between"><span className="text-muted">OLE</span><span className="font-bold text-verdict-other">{cfStats.outputLimitExceeded}</span></div>
+                  <div className="flex justify-between"><span className="text-muted">PE</span><span className="font-bold text-verdict-other">{cfStats.presentationError}</span></div>
+                  <div className="flex justify-between"><span className="text-muted">Solved</span><span className="font-bold text-foreground">{cfStats.uniqueSolvedProblems}</span></div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-border pt-2 text-[11px]">
+                  <span className="text-muted">Acceptance Rate</span>
+                  <span className="font-mono font-bold">{cfStats.acceptanceRate}%</span>
+                </div>
               </div>
-              <div className="flex items-center justify-between bg-gray-50 rounded px-2 py-1.5">
-                <span className="text-gray-600">Rank</span>
-                <span className="font-bold">{cfStats.currentRank ?? "N/A"}{cfStats.maxRank ? ` (max: ${cfStats.maxRank})` : ""}</span>
+            ) : (
+              <div className="py-3 text-center">
+                <p className="text-[11px] text-muted">No statistics available yet.</p>
+                <button type="button" onClick={refreshCfStats} className="mt-2 text-[11px] font-semibold text-primary hover:underline">
+                  Load statistics
+                </button>
               </div>
-              <hr className="border-gray-200" />
-              <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
-                <div className="flex justify-between"><span className="text-gray-600">Total</span><span className="font-bold">{cfStats.totalSubmissions}</span></div>
-                <div className="flex justify-between"><span className="text-gray-600">AC</span><span className="font-bold text-green-700">{cfStats.accepted}</span></div>
-                <div className="flex justify-between"><span className="text-gray-600">WA</span><span className="font-bold text-red-600">{cfStats.wrongAnswer}</span></div>
-                <div className="flex justify-between"><span className="text-gray-600">TLE</span><span className="font-bold text-orange-600">{cfStats.timeLimitExceeded}</span></div>
-                <div className="flex justify-between"><span className="text-gray-600">RTE</span><span className="font-bold text-red-700">{cfStats.runtimeError}</span></div>
-                <div className="flex justify-between"><span className="text-gray-600">CE</span><span className="font-bold text-yellow-700">{cfStats.compilationError}</span></div>
-                <div className="flex justify-between"><span className="text-gray-600">MLE</span><span className="font-bold text-purple-700">{cfStats.memoryLimitExceeded}</span></div>
-                <div className="flex justify-between"><span className="text-gray-600">OLE</span><span className="font-bold text-gray-700">{cfStats.outputLimitExceeded}</span></div>
-                <div className="flex justify-between"><span className="text-gray-600">PE</span><span className="font-bold text-blue-700">{cfStats.presentationError}</span></div>
-                <div className="flex justify-between col-span-2"><span className="text-gray-600">Acceptance Rate</span><span className="font-bold">{cfStats.acceptanceRate}%</span></div>
-              </div>
-              <hr className="border-gray-200" />
-              <div className="flex justify-between bg-gray-50 rounded px-2 py-1.5">
-                <span className="text-gray-600">Unique Solved</span>
-                <span className="font-bold">{cfStats.uniqueSolvedProblems}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="text-center py-4">
-              <p className="font-mono text-[11px] text-gray-500">No statistics available</p>
-              <button onClick={refreshCfStats} className="font-mono text-[11px] text-blue-600 hover:underline mt-1">
-                Load
-              </button>
-            </div>
-          )}
-        </Card>
-      </div>
+            )}
+          </Card>
+        </div>
+      </main>
 
       <Footer />
     </div>

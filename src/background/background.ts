@@ -66,79 +66,111 @@ function randomHex(len: number): string {
 }
 
 async function handleOAuthFlow(): Promise<void> {
-  console.log("CodeforcesSync: [OAuth] Entering handleOAuthFlow");
-  console.log("CodeforcesSync: [OAuth] browserApi.identity available:", typeof browserApi.identity !== "undefined");
-  console.log("CodeforcesSync: [OAuth] browserApi.identity.getRedirectURL available:", typeof browserApi.identity?.getRedirectURL === "function");
+  let flowFailed = false;
+  let flowError: unknown;
+  let cleanupFailed = false;
+  let cleanupError: unknown;
 
-  console.log("CodeforcesSync: [OAuth] Generating PKCE code verifier...");
-  const codeVerifier = base64url(crypto.getRandomValues(new Uint8Array(64)));
-  console.log("CodeforcesSync: [OAuth] codeVerifier length:", codeVerifier.length);
+  try {
+    const codeVerifier = base64url(crypto.getRandomValues(new Uint8Array(64)));
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(codeVerifier),
+    );
+    const codeChallenge = base64url(new Uint8Array(digest));
+    const state = randomHex(16);
 
-  console.log("CodeforcesSync: [OAuth] Computing SHA-256 digest...");
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codeVerifier));
-  const codeChallenge = base64url(new Uint8Array(digest));
-  console.log("CodeforcesSync: [OAuth] codeChallenge generated:", codeChallenge.slice(0, 16) + "...");
+    await browserApi.storage.session.set({
+      oauthVerifier: codeVerifier,
+      oauthState: state,
+    });
 
-  console.log("CodeforcesSync: [OAuth] Generating random state...");
-  const state = randomHex(16);
-  console.log("CodeforcesSync: [OAuth] state:", state);
+    const stored = await browserApi.storage.session.get([
+      "oauthVerifier",
+      "oauthState",
+    ]);
+    if (
+      stored.oauthVerifier !== codeVerifier ||
+      stored.oauthState !== state
+    ) {
+      throw new Error("OAuth session state could not be verified");
+    }
 
-  console.log("CodeforcesSync: [OAuth] Storing oauthVerifier and oauthState in browserApi.storage.session...");
-  await browserApi.storage.session.set({ oauthVerifier: codeVerifier, oauthState: state });
-  console.log("CodeforcesSync: [OAuth] session storage written successfully");
+    const configuredBrokerUrl = import.meta.env.VITE_OAUTH_BROKER_URL as
+      | string
+      | undefined;
+    if (!configuredBrokerUrl?.trim()) {
+      throw new Error("VITE_OAUTH_BROKER_URL is not configured");
+    }
 
-  console.log("CodeforcesSync: [OAuth] Reading VITE_OAUTH_BROKER_URL env var...");
-  const brokerUrl = import.meta.env.VITE_OAUTH_BROKER_URL as string | undefined;
-  console.log("CodeforcesSync: [OAuth] VITE_OAUTH_BROKER_URL =", brokerUrl ?? "(undefined)");
-  if (!brokerUrl) throw new Error("VITE_OAUTH_BROKER_URL is not configured");
+    let brokerUrl: URL;
+    try {
+      brokerUrl = new URL(configuredBrokerUrl.trim());
+    } catch {
+      throw new Error("VITE_OAUTH_BROKER_URL must be a valid HTTPS origin");
+    }
+    if (
+      brokerUrl.protocol !== "https:" ||
+      brokerUrl.username ||
+      brokerUrl.password ||
+      (brokerUrl.pathname !== "/" && brokerUrl.pathname !== "") ||
+      brokerUrl.search ||
+      brokerUrl.hash
+    ) {
+      throw new Error("VITE_OAUTH_BROKER_URL must be a valid HTTPS origin");
+    }
 
-  console.log("CodeforcesSync: [OAuth] Calling browserApi.identity.getRedirectURL...");
-  const redirectUri = browserApi.identity.getRedirectURL("oauth-callback");
-  console.log("CodeforcesSync: [OAuth] redirectUri:", redirectUri);
+    const redirectUri = browserApi.identity.getRedirectURL("oauth-callback");
+    const authUrl =
+      `${brokerUrl.origin}/api/oauth/authorize` +
+      `?redirect_uri=${encodeURIComponent(redirectUri)}` +
+      `&state=${encodeURIComponent(state)}` +
+      `&code_challenge=${encodeURIComponent(codeChallenge)}` +
+      `&code_challenge_method=S256` +
+      `&code_verifier=${encodeURIComponent(stored.oauthVerifier)}`;
 
-  const authUrl =
-    `${brokerUrl}/api/oauth/authorize` +
-    `?redirect_uri=${encodeURIComponent(redirectUri)}` +
-    `&state=${encodeURIComponent(state)}` +
-    `&code_challenge=${encodeURIComponent(codeChallenge)}` +
-    `&code_challenge_method=S256` +
-    `&code_verifier=${encodeURIComponent(codeVerifier)}`;
+    const responseUrl = await browserApi.identity.launchWebAuthFlow({
+      url: authUrl,
+      interactive: true,
+    });
+    if (!responseUrl) throw new Error("OAuth flow returned no response URL");
 
-  console.log("CodeforcesSync: [OAuth] Constructed authUrl:", authUrl.slice(0, 120) + "...");
-  console.log("CodeforcesSync: [OAuth] Calling browserApi.identity.launchWebAuthFlow...");
+    const params = new URL(responseUrl).searchParams;
+    const oauthError = params.get("error");
+    if (oauthError) throw new Error(`GitHub OAuth error: ${oauthError}`);
 
-  const responseUrl = await browserApi.identity.launchWebAuthFlow({ url: authUrl, interactive: true });
-  console.log("CodeforcesSync: [OAuth] launchWebAuthFlow returned:", responseUrl ? "URL (" + responseUrl.length + " chars)" : "null/undefined");
-  if (!responseUrl) throw new Error("OAuth flow returned no response URL");
+    const returnedToken = params.get("token");
+    const returnedState = params.get("state");
+    const username = params.get("username") || "unknown";
+    if (!returnedToken) throw new Error("No access token returned from OAuth broker");
+    if (returnedState !== stored.oauthState) {
+      throw new Error("OAuth state mismatch — possible CSRF");
+    }
 
-  console.log("CodeforcesSync: [OAuth] Parsing response URL params...");
-  const params = new URL(responseUrl).searchParams;
+    await credentialStore.saveToken(returnedToken, username);
+  } catch (error: unknown) {
+    flowFailed = true;
+    flowError = error;
+  } finally {
+    try {
+      await browserApi.storage.session.remove(["oauthVerifier", "oauthState"]);
+    } catch (error: unknown) {
+      console.error("CodeforcesSync: Failed to clear OAuth session data.", error);
+      cleanupFailed = true;
+      cleanupError = error;
+    }
+  }
 
-  const oauthError = params.get("error");
-  console.log("CodeforcesSync: [OAuth] oauthError param:", oauthError ?? "(none)");
-  if (oauthError) throw new Error(`GitHub OAuth error: ${oauthError}`);
-
-  const returnedToken = params.get("token");
-  const returnedState = params.get("state");
-  const username = params.get("username") || "unknown";
-  console.log("CodeforcesSync: [OAuth] token present:", !!returnedToken, "| state:", returnedState, "| username:", username);
-
-  if (!returnedToken) throw new Error("No access token returned from OAuth broker");
-
-  console.log("CodeforcesSync: [OAuth] Verifying CSRF state...");
-  const stored = await browserApi.storage.session.get(["oauthState"]);
-  console.log("CodeforcesSync: [OAuth] stored.oauthState:", stored.oauthState, "| returnedState:", returnedState);
-  if (returnedState !== stored.oauthState) throw new Error("OAuth state mismatch — possible CSRF");
-
-  console.log("CodeforcesSync: [OAuth] Saving token to credentialStore...");
-  await credentialStore.saveToken(returnedToken, username);
-
-  console.log("CodeforcesSync: [OAuth] Cleaning up session storage...");
-  await browserApi.storage.session.remove(["oauthVerifier", "oauthState"]);
+  if (flowFailed) {
+    if (cleanupFailed) {
+      console.error("CodeforcesSync: OAuth session cleanup also failed.", cleanupError);
+    }
+    throw flowError;
+  }
+  if (cleanupFailed) throw cleanupError;
 
   console.log("CodeforcesSync: [OAuth] Broadcasting OAUTH_COMPLETE...");
   browserApi.runtime.sendMessage({ type: "OAUTH_COMPLETE", success: true }).catch(() => {});
-  console.log("CodeforcesSync: [OAuth] handleOAuthFlow completed successfully");
 }
 
 browserApi.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -149,9 +181,10 @@ browserApi.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         console.log("CodeforcesSync: [OAuth] handleOAuthFlow succeeded, sending success response");
         sendResponse({ success: true });
       })
-      .catch((err: Error) => {
-        console.error("CodeforcesSync: [OAuth] handleOAuthFlow threw:", err.message, err);
-        sendResponse({ error: err.message });
+      .catch((err: unknown) => {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error("CodeforcesSync: [OAuth] handleOAuthFlow threw:", message, err);
+        sendResponse({ error: message });
       });
     return true;
   }

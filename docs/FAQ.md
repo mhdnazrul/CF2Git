@@ -2,17 +2,17 @@
 
 ## General
 
-### What is CodeforcesSync?
+### What is CF2Git?
 
-CodeforcesSync is a Chrome extension that automatically detects when you get an "Accepted" verdict on Codeforces and pushes the solution to a GitHub repository of your choice. It runs in the background — no manual copying or committing required.
+CF2Git is a browser extension that detects accepted Codeforces submissions and pushes their source code to a GitHub repository. The source repository remains named `CF2Git`.
 
 ### Does this work on Firefox?
 
-Yes. Firefox is fully supported (version 128+). See the [Release Guide](Release-Guide.md) for Firefox installation instructions.
+Yes. Firefox 140+ is supported. See the [Release Guide](Release-Guide.md) for Firefox installation instructions.
 
 ### Is this free?
 
-Yes. CodeforcesSync is open source under the MIT License.
+Yes. CF2Git is open source under the MIT License.
 
 ### Do I need a GitHub account?
 
@@ -23,11 +23,11 @@ Yes. You need a GitHub account with a repository to store your solutions. You al
 ### What browser version do I need?
 
 - **Chrome / Edge:** version 102 or later. The extension uses `chrome.storage.session`, introduced in Chrome 102 (May 2022).
-- **Firefox:** version 128 or later. `storage.session` is available since Firefox 128.
+- **Firefox:** version 140 or later, matching the manifest minimum.
 
 ### How do I install the extension?
 
-Download the latest release ZIP from the [Releases page](https://github.com/mhdnazrul/CodeforcesSync/releases), extract it, and load it as an unpacked extension in Chrome (`chrome://extensions` → Developer mode → Load unpacked).
+Download the browser-specific release ZIP (`CF2Git-Chrome-*`, `CF2Git-Edge-*`, or `CF2Git-Firefox-*`) from the [Releases page](https://github.com/mhdnazrul/CodeforcesSync/releases), extract it, and load it unpacked in the matching browser. Firefox 140+ uses `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on**.
 
 ### Is it available on the Chrome Web Store or Firefox Add-ons (AMO)?
 
@@ -37,7 +37,7 @@ Not yet. The extension is distributed via GitHub Releases. See the [Roadmap](Roa
 
 ### Is my GitHub token safe?
 
-Yes. The token is stored in `chrome.storage.local`, which is only accessible to the extension's own origin. The token is never logged, displayed, or sent to third parties. The OAuth flow uses PKCE and passes through a stateless Vercel broker that never stores the token.
+The token is stored in extension-local storage and is not logged or displayed. The Vercel broker receives it transiently during GitHub's code exchange, redirects it to the extension, and does not persist it.
 
 ### Can the extension access my private repositories?
 
@@ -92,7 +92,7 @@ The submission will not be synced until a Codeforces tab is available. The exten
 - Verify your Vercel broker is deployed.
 - Check that `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are set.
 - Verify the OAuth callback URL matches your Vercel deployment.
-- Make sure you're on Chrome 102+, Edge 102+, or Firefox 128+.
+- Make sure you're on Chrome 102+, Edge 102+, or Firefox 140+.
 
 ### The dashboard shows "Failed to fetch statistics."
 
@@ -119,7 +119,7 @@ Yes. You need to go through the OAuth and setup process on each machine. Your Gi
 
 ### How do I uninstall the extension?
 
-Go to `chrome://extensions`, find CodeforcesSync, and click **Remove**. This deletes all extension data, including your GitHub token and settings.
+Go to `chrome://extensions`, find CF2Git, and click **Remove**. This deletes all extension data, including your GitHub token and settings.
 
 ## Contributing
 

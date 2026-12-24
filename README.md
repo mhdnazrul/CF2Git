@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="public/icons/icon128.png" alt="CodeforcesSync Logo" width="128" />
-  <h1>CodeforcesSync</h1>
-  <p><strong>Automatically sync your accepted Codeforces solutions to GitHub in real-time.</strong></p>
+  <img src="src/assets/cf2git-mark.png" alt="CF2Git mark" width="128" />
+  <h1>CF2Git</h1>
+  <p><strong>Automatically sync your accepted Codeforces solutions to GitHub.</strong></p>
 
   <p>
     <a href="https://github.com/mhdnazrul/CodeforcesSync/releases"><img src="https://img.shields.io/github/v/release/mhdnazrul/CodeforcesSync?style=for-the-badge&color=blue" alt="Release Badge"/></a>
@@ -22,11 +22,16 @@
 # 1. Download the latest release
 #    https://github.com/mhdnazrul/CodeforcesSync/releases
 
-# 2. Extract the ZIP and load it in your browser
-#    chrome://extensions → Developer mode → Load unpacked
+# 2. Extract the browser-specific ZIP
+#    CF2Git-Chrome-X.X.X.zip, CF2Git-Edge-X.X.X.zip,
+#    or CF2Git-Firefox-X.X.X.zip
+# 3. Load the extracted folder:
+#    Chrome: chrome://extensions → Developer mode → Load unpacked
+#    Edge:   edge://extensions → Developer mode → Load unpacked
+#    Firefox: about:debugging#/runtime/this-firefox → Load Temporary Add-on
 
-# 3. Open the extension → connect GitHub → enter Codeforces handle → link repo
-# 4. Solve a problem on Codeforces — it appears on GitHub within 1 minute
+# 4. Open CF2Git → connect GitHub → enter Codeforces handle → link a repo
+# 5. Solve a problem on Codeforces — it appears on GitHub on a later sync poll
 ```
 
 > No manual copying, no manual committing. The extension runs in the background.
@@ -35,7 +40,7 @@
 
 ## Overview
 
-**CodeforcesSync** is a Chrome extension for competitive programmers. It bridges your Codeforces solving activity with your GitHub profile by automatically detecting accepted ("Accepted") verdicts and pushing the source code to a repository of your choice.
+**CF2Git** is a browser extension for competitive programmers. It bridges Codeforces solving activity with GitHub by detecting accepted submissions and pushing their source code to a repository of your choice. The source repository URL and folder retain the legacy `CodeforcesSync` name; release ZIPs use the CF2Git brand.
 
 The extension runs entirely in the background — no manual copying, no manual committing. Solve a problem, and it appears on GitHub.
 
@@ -49,7 +54,7 @@ The extension runs entirely in the background — no manual copying, no manual c
 - **Cloudflare bypass** — Uses your active Codeforces tab session to fetch source code without triggering Cloudflare blocks.
 - **Custom subdirectories** — Organize solutions into a specific folder (e.g., `solutions/`) via the popup settings.
 - **Rate-limit aware** — Respects GitHub secondary rate limits and Codeforces API limits with automatic backoff.
-- **OAuth authentication** — Secure GitHub OAuth flow via a stateless Vercel broker (no third-party servers see your token).
+- **OAuth authentication** — GitHub OAuth via a Vercel broker. The broker receives the access token transiently during the code exchange but does not persist it.
 - **Dashboard analytics** — View your solving stats: current streak, best streak, weekly progress, and Codeforces statistics (rating, rank, problems solved).
 
 ---
@@ -62,7 +67,7 @@ The extension runs entirely in the background — no manual copying, no manual c
 
 | Codeforces Auth | Dashboard | Settings |
 |:---------------:|:---------:|:--------:|
-| ![Codeforces](public/UI/page%203-%20Codeforces%20Connection.png) | ![Dashboard](public/UI/page%205%20-%20finish%20to%20main%20Dashboard.png) | ![Settings](public/UI/Page%206%20-%20main%20page%20to%20setting%20page.png) |
+| ![Codeforces](public/UI/page%203-%20Codeforces%20Connection.png) | ![Dashboard](public/UI/page%205%20-%20finish%20to%20main%20Dashboard.png) | ![Settings](public/UI/page%206%20-%20main%20page%20to%20setting%20page.png) |
 
 ---
 
@@ -70,19 +75,18 @@ The extension runs entirely in the background — no manual copying, no manual c
 
 ### Prerequisites
 
-- **Google Chrome** (102+, required for `chrome.storage.session`) or **Mozilla Firefox** (128+, required for `storage.session` in Firefox) or **Microsoft Edge** (Chromium-based)
+- **Google Chrome** (102+) or **Microsoft Edge** (Chromium-based) or **Mozilla Firefox** (140+)
 - **A GitHub account** with a repository to store solutions
 - **A Codeforces account** (the handle you solve problems under)
 
 ### Option 1: GitHub Releases (Recommended)
 
 1. Go to the [Releases page](https://github.com/mhdnazrul/CodeforcesSync/releases).
-2. Download the latest `CodeforcesSync-vX.X.X.zip`.
+2. Download the browser-specific `CF2Git-Chrome-X.X.X.zip`, `CF2Git-Edge-X.X.X.zip`, or `CF2Git-Firefox-X.X.X.zip`.
 3. Extract the ZIP file to a folder on your computer.
-4. Open Chrome and navigate to `chrome://extensions`.
-5. Enable **Developer mode** (top-right toggle).
-6. Click **Load unpacked** and select the extracted folder.
-7. The extension is now installed. Pin it to your toolbar for easy access.
+4. In Chrome, open `chrome://extensions`; in Edge, open `edge://extensions`. Enable **Developer mode** and select **Load unpacked**.
+5. In Firefox 140+, open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on**, and choose `manifest.json` from the extracted folder.
+6. Pin CF2Git to the toolbar for easy access.
 
 ### Option 2: Build from Source
 
@@ -94,10 +98,14 @@ cd CodeforcesSync
 # Install dependencies
 npm install
 
-# Build the extension
+# Build for Chrome / Edge
 npm run build
 
-# Load dist/ as an unpacked extension in Chrome
+# Or build for Firefox 140+
+npm run build:firefox
+
+# Each build writes to dist/ and replaces the previous browser build.
+# Load dist/ as an unpacked extension in the matching browser.
 ```
 
 ---
@@ -113,15 +121,16 @@ Create a new public or private repository on GitHub (e.g., `Codeforces-Solutions
 The extension uses GitHub OAuth to authenticate. You need to register an OAuth App:
 
 1. Go to **GitHub Settings → Developer settings → OAuth Apps → New OAuth App**.
-2. Set **Application name** to `CodeforcesSync`.
+2. Set **Application name** to `CF2Git`.
 3. Set **Homepage URL** to `https://github.com/<your-username>/CodeforcesSync`.
 4. Set **Authorization callback URL** to `https://<your-vercel-deployment>.vercel.app/api/oauth/callback`.
 5. Generate a **Client Secret** and note the **Client ID**.
-6. Deploy the Vercel broker with these as environment variables (see [Deployment](docs/Deployment.md)).
+6. Configure `OAUTH_CALLBACK_URL` on Vercel to exactly match the callback URL above. Also set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` there.
+7. Set `VITE_OAUTH_BROKER_URL` in the build environment to the broker's HTTPS origin (`.env` locally; repository Actions secret for releases). See [Deployment](docs/Deployment.md).
 
 ### 3. Link Your Accounts
 
-Click the CodeforcesSync icon in your Chrome toolbar and follow the onboarding wizard:
+Click the CF2Git icon in your browser toolbar and follow the onboarding wizard:
 
 1. **Connect GitHub** — Click "Login with GitHub" to start OAuth.
 2. **Connect Codeforces** — Enter your Codeforces handle.
@@ -143,7 +152,7 @@ The dashboard shows:
 - **Current streak** — Consecutive days with at least one accepted submission.
 - **Best streak** — Your longest streak ever recorded.
 - **Weekly calendar** — A 7-day grid showing which days you solved problems.
-- **Codeforces statistics** — Rating, rank, total problems solved, contributions, and friend count (fetched from the official API, cached for 10 minutes).
+- **Codeforces statistics** — Up to 100,000 recent submissions, accepted count, unique solved-problem count, acceptance rate, current/max rating and rank, and counts for WA, TLE, runtime, compilation, memory, output-limit, and presentation errors. Stats are cached for 10 minutes.
 
 ### Syncing
 
@@ -158,7 +167,7 @@ Access settings from the gear icon in the header:
 
 - **Change repository** — Update the linked GitHub repository.
 - **Set subdirectory** — Store solutions in a specific folder.
-- **Reset all** — Clear all data and sign out.
+- **Reset all** — Clear extension data and sign out; the Light/Dark preference is preserved.
 
 ---
 
@@ -276,7 +285,7 @@ Create a `.env` file in the project root:
 VITE_OAUTH_BROKER_URL=https://<your-vercel-deployment>.vercel.app
 ```
 
-See [Development](docs/Development.md) for detailed setup instructions.
+For tagged release builds, configure the same value as the `VITE_OAUTH_BROKER_URL` GitHub Actions secret. Vercel separately requires `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and the exact `OAUTH_CALLBACK_URL`. See [Development](docs/Development.md) and [Deployment](docs/Deployment.md).
 
 ---
 
@@ -296,10 +305,10 @@ See [Troubleshooting](docs/Troubleshooting.md) for more details.
 ## FAQ
 
 **Q: Does this work on Firefox?**  
-A: Yes. Firefox is fully supported (version 128+).
+A: Yes. Firefox 140+ is supported.
 
 **Q: Is my GitHub token safe?**  
-A: Yes. The token is stored in `chrome.storage.local` and is only accessible to the extension. The OAuth broker is stateless and never stores your token.
+A: The token is stored in extension-local storage. The Vercel broker receives it transiently from GitHub during the OAuth code exchange and redirects it to the extension; the broker does not persist it.
 
 **Q: Can I choose which submissions get synced?**  
 A: Currently, all accepted verdicts are synced. Selective syncing is on the roadmap.
@@ -336,7 +345,7 @@ See [Roadmap](docs/Roadmap.md) for details.
 ## Security
 
 - GitHub tokens are stored in `chrome.storage.local` — accessible only to the extension.
-- OAuth uses PKCE (S256) with a stateless Vercel broker — the broker never sees your access token.
+- OAuth uses PKCE (S256). GitHub receives only a random state nonce; the verifier is held in a short-lived Secure, HttpOnly, SameSite cookie on the broker domain. The broker receives the access token transiently during code exchange and redirects it to the extension without persisting it.
 - All communications are HTTPS.
 - The extension requests the minimum required permissions (`storage`, `alarms`, `identity`, `scripting`, host permissions).
 - No third-party analytics, tracking, or telemetry.

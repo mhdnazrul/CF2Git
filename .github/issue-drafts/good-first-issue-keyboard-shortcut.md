@@ -12,7 +12,7 @@ Chrome extensions with an action popup can be opened via a configurable keyboard
 ## Task
 
 1. Add a section to the FAQ (`docs/FAQ.md`) titled "Is there a keyboard shortcut to open the popup?"
-2. Explain that users can set one at `chrome://extensions/shortcuts` → find CodeforcesSync → click the pencil icon → press a key combination.
+2. Explain that users can set one at `chrome://extensions/shortcuts` → find CF2Git → click the pencil icon → press a key combination.
 3. Add the same information to the Troubleshooting guide (`docs/Troubleshooting.md`) under a new "Keyboard Shortcuts" section.
 
 ## Acceptance Criteria

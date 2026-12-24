@@ -1,6 +1,6 @@
 # Roadmap
 
-This document outlines planned features and improvements for CodeforcesSync. Items are ordered by priority.
+This document outlines planned features and improvements for CF2Git. Items are ordered by priority.
 
 ## Short-Term
 

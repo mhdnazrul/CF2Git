@@ -1,6 +1,6 @@
 ---
 name: Question
-about: Ask a question about CodeforcesSync
+about: Ask a question about CF2Git
 title: "[Question] "
 labels: question
 assignees: ""
@@ -19,5 +19,5 @@ What are you trying to achieve? What have you already tried?
 
 - Browser: Chrome / Edge / Firefox
 - Browser version:
-- CodeforcesSync version:
+- CF2Git version:
 - OS:

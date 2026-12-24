@@ -1,6 +1,6 @@
 # Screenshots
 
-The following screenshots show the CodeforcesSync extension in action.
+The following screenshots show the CF2Git interface. The repository path remains `CF2Git`.
 
 ## Onboarding Flow
 
@@ -41,6 +41,6 @@ When updating UI, regenerate screenshots to keep the documentation current:
 
 1. Load the extension in Chrome.
 2. Navigate through each screen.
-3. Capture screenshots at the popup's native size (400x600px).
+3. Capture screenshots at the popup's native size (350x500px).
 4. Save to `public/UI/` with descriptive filenames.
 5. Update this document.

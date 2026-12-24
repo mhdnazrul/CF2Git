@@ -1,6 +1,6 @@
 ## What's New
 
-**CodeforcesSync ${VERSION}** — released ${RELEASE_DATE}.
+**CF2Git ${VERSION}** — released ${RELEASE_DATE}.
 
 <!-- Summarize key changes here before each release. -->
 

@@ -16,30 +16,31 @@ src/codeforces/
 Fetches recent submissions for a user:
 
 ```
-GET https://codeforces.com/api/user.status?handle={handle}&count=100000
+GET https://codeforces.com/api/user.status?handle={handle}&from=1&count=30
 ```
 
-- Returns the last 100,000 submissions for the given handle.
+- The sync engine requests the latest 30 submissions to detect new work.
+- The separate dashboard stats service requests up to 100,000 recent submissions for its aggregate counts; users with more submissions may see partial statistics.
 - Includes verdict, problem metadata, programming language, and submission time.
-- Used by the sync engine to detect new accepted submissions.
+- Used by sync and stats with different limits for their respective purposes.
 
-### `user.rating`
+### `user.info`
 
-Fetches rating history for a user:
+Fetches the current and maximum rating and rank:
 
 ```
-GET https://codeforces.com/api/user.rating?handle={handle}
+GET https://codeforces.com/api/user.info?handles={handle}
 ```
 
-- Returns the user's rating changes over time.
-- Used by the statistics module to compute current rating and rank.
+- Used by the statistics module for current/max rating and rank.
 
 ### RSS Feed
 
 Fallback feed for submission metadata:
 
 ```
-GET https://codeforces.com/blog/entry/feed
+GET https://codeforces.com/rss/submissions/user/{handle}
+GET https://codeforces.com/atom/user/{handle}/submissions
 ```
 
 - Provides recent blog entries (includes submission metadata).
@@ -49,7 +50,7 @@ GET https://codeforces.com/blog/entry/feed
 
 ## Dual-Tier Source Fetching
 
-CodeforcesSync uses a dual-tier strategy to fetch submission source code:
+CF2Git uses a dual-tier strategy to fetch submission source code:
 
 ### Tier 1: Active Tab (Content Script)
 

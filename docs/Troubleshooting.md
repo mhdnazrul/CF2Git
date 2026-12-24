@@ -29,7 +29,7 @@
 1. Open a Codeforces tab and log in.
 2. Open the extension popup → the dashboard should show your CF handle.
 3. Submit a solution on Codeforces.
-4. Check the service worker logs — you should see `CodeforcesSync: ✅ Synced submission to GitHub`.
+4. Check the service worker logs — you should see `CF2Git: ✅ Synced submission to GitHub`.
 
 ### OAuth Fails
 
@@ -41,9 +41,9 @@
 |-------|----------|
 | Broker not deployed | Deploy the Vercel broker with `vercel --prod`. |
 | Wrong broker URL | Check `.env` contains `VITE_OAUTH_BROKER_URL` pointing to your Vercel deployment. |
-| Missing environment variables | Ensure `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are set in Vercel. |
-| Wrong callback URL | Verify the GitHub OAuth App's callback URL matches `https://<vercel-deployment>.vercel.app/api/oauth/callback`. |
-| Browser version too old | `chrome.storage.session` / `storage.session` requires Chrome/Edge 102+ or Firefox 128+. |
+| Missing environment variables | Ensure `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `OAUTH_CALLBACK_URL` are set in Vercel. |
+| Wrong callback URL | Ensure `OAUTH_CALLBACK_URL` exactly matches the GitHub OAuth App callback and ends in `/api/oauth/callback`. |
+| Browser version too old | The extension requires Chrome/Edge 102+ or Firefox 140+. |
 
 ### Statistics Not Loading
 
@@ -53,7 +53,7 @@
 
 | Cause | Solution |
 |-------|----------|
-| Codeforces API down | CF statistics are fetched from `user.status` and `user.rating`. If these endpoints are down, stats cannot load. |
+| Codeforces API down | CF statistics are fetched from `user.status` and `user.info`. If these endpoints are down, stats cannot load. |
 | Invalid CF handle | Verify your Codeforces handle in Settings. The handle must match your CF account exactly (case-sensitive). |
 | Network issue | Check your internet connection. The extension requires internet access to reach `codeforces.com`. |
 
@@ -66,18 +66,18 @@
 | Cause | Solution |
 |-------|----------|
 | Storage quota exceeded | `chrome.storage.local` has a 10MB quota. If you have an unusually large number of synced submissions, the storage may be full. Reset the extension and start fresh. |
-| Corrupted data | Try "Reset All" in Settings. This clears all stored data. |
+| Corrupted data | Try "Reset All" in Settings. This clears extension data while preserving the theme preference. |
 | Extension not loaded | Ensure the extension is loaded and enabled in `chrome://extensions`. |
 
 ## Debugging Guides
 
 ### Accessing Service Worker Logs
 
-1. Open `chrome://extensions`.
-2. Find CodeforcesSync.
-3. Click the **Service Worker** link under "Inspect views".
+1. Open the browser's extension manager.
+2. Find the extension (manifest label: CF2Git).
+3. Open its background/service worker inspector.
 4. The DevTools console opens with all service worker logs.
-5. Look for messages prefixed with `CodeforcesSync:`.
+5. Look for messages prefixed with `CF2Git:`.
 
 ### Accessing Popup Logs
 

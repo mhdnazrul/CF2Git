@@ -1,6 +1,6 @@
 # Caching Strategy
 
-CodeforcesSync uses client-side caching to reduce API calls and improve performance. This document describes the caching behavior across the system.
+CF2Git uses client-side caching to reduce API calls and improve performance. This document describes the caching behavior across the system.
 
 ## Codeforces Statistics Cache
 
@@ -64,7 +64,7 @@ This state persists across browser restarts and service worker terminations.
 
 The extension does not use any server-side caching:
 
-- The Vercel OAuth broker is stateless — it does not cache tokens or user data.
+- The Vercel OAuth broker does not persist tokens or user data; OAuth verifier metadata is held only in a short-lived browser cookie.
 - Codeforces API responses are cached only on the client side.
 - No CDN, Redis, or database is used.
 

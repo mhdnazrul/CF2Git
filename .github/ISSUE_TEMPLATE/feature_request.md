@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea for CodeforcesSync
+about: Suggest an idea for CF2Git
 title: "[Feature] "
 labels: enhancement
 assignees: ""
@@ -21,7 +21,7 @@ A clear and concise description of any alternative solutions or features you hav
 
 ## Impact
 
-How would this feature benefit CodeforcesSync users?
+How would this feature benefit CF2Git users?
 
 - [ ] New functionality
 - [ ] Improved UX

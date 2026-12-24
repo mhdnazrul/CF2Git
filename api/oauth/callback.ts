@@ -2,37 +2,54 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   GITHUB_TOKEN_URL,
   GITHUB_USER_API_URL,
-  isValidRedirectUri,
-  decodeState,
-  buildCallbackUrl,
+  buildExtensionRedirectUrl,
+  clearOAuthCookie,
+  getOAuthCallbackUrl,
+  isValidOAuthNonce,
+  readOAuthCookie,
 } from "./_utils.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const { code, state: brokerState, error: oauthError } = req.query;
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
 
-  if (typeof brokerState !== "string") {
-    return res.status(400).json({ error: "Missing state parameter" });
+  const { code, state: brokerNonce, error: oauthError } = req.query;
+  if (typeof brokerNonce !== "string" || !isValidOAuthNonce(brokerNonce)) {
+    return res.status(400).json({ error: "Missing or invalid OAuth state" });
   }
 
-  const decoded = decodeState(brokerState);
-  if (!decoded) {
-    return res.status(400).json({ error: "Invalid state format" });
+  res.setHeader("Set-Cookie", clearOAuthCookie(brokerNonce));
+  const flow = readOAuthCookie(req.headers, brokerNonce);
+  if (!flow) {
+    return res.status(400).json({ error: "OAuth session expired or invalid" });
   }
 
-  const { extensionState, redirectUri, codeVerifier } = decoded;
-
-  if (!isValidRedirectUri(redirectUri)) {
-    return res.status(400).json({ error: "Invalid redirect_uri in state" });
+  const callbackUrl = getOAuthCallbackUrl();
+  if (!callbackUrl) {
+    return res.status(500).json({
+      error: "OAUTH_CALLBACK_URL must be configured as an HTTPS callback URL",
+    });
   }
 
   if (oauthError) {
-    const dest = `${redirectUri}?error=${encodeURIComponent(String(oauthError))}&state=${encodeURIComponent(extensionState)}`;
-    return res.redirect(307, dest);
+    const error = typeof oauthError === "string" ? oauthError : "oauth_error";
+    return res.redirect(
+      307,
+      buildExtensionRedirectUrl(flow.redirectUri, {
+        error,
+        state: flow.extensionState,
+      }),
+    );
   }
 
-  if (typeof code !== "string") {
-    const dest = `${redirectUri}?error=${encodeURIComponent("missing_code")}&state=${encodeURIComponent(extensionState)}`;
-    return res.redirect(307, dest);
+  if (typeof code !== "string" || !code) {
+    return res.redirect(
+      307,
+      buildExtensionRedirectUrl(flow.redirectUri, {
+        error: "missing_code",
+        state: flow.extensionState,
+      }),
+    );
   }
 
   const clientId = process.env.GITHUB_CLIENT_ID;
@@ -53,8 +70,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         client_id: clientId,
         client_secret: clientSecret,
         code,
-        code_verifier: codeVerifier,
-        redirect_uri: buildCallbackUrl(req),
+        code_verifier: flow.codeVerifier,
+        redirect_uri: callbackUrl,
       }),
     });
 
@@ -64,16 +81,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       error_description?: string;
     };
 
-    if (!tokenData.access_token) {
-      const desc = tokenData.error_description || tokenData.error || "token_exchange_failed";
-      const dest = `${redirectUri}?error=${encodeURIComponent(desc)}&state=${encodeURIComponent(extensionState)}`;
-      return res.redirect(307, dest);
+    if (!tokenRes.ok || !tokenData.access_token) {
+      const description =
+        tokenData.error_description ||
+        tokenData.error ||
+        "token_exchange_failed";
+      return res.redirect(
+        307,
+        buildExtensionRedirectUrl(flow.redirectUri, {
+          error: description,
+          state: flow.extensionState,
+        }),
+      );
     }
 
     token = tokenData.access_token;
   } catch {
-    const dest = `${redirectUri}?error=${encodeURIComponent("token_exchange_network_error")}&state=${encodeURIComponent(extensionState)}`;
-    return res.redirect(307, dest);
+    return res.redirect(
+      307,
+      buildExtensionRedirectUrl(flow.redirectUri, {
+        error: "token_exchange_network_error",
+        state: flow.extensionState,
+      }),
+    );
   }
 
   let username: string;
@@ -87,6 +117,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     username = "unknown";
   }
 
-  const dest = `${redirectUri}?token=${encodeURIComponent(token)}&username=${encodeURIComponent(username)}&state=${encodeURIComponent(extensionState)}`;
-  res.redirect(307, dest);
+  return res.redirect(
+    307,
+    buildExtensionRedirectUrl(flow.redirectUri, {
+      token,
+      username,
+      state: flow.extensionState,
+    }),
+  );
 }

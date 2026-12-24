@@ -30,6 +30,8 @@ export const defaultSettings: AppSettings = {
 
 export const SCHEMA_VERSION = 1;
 
+const THEME_STORAGE_KEY = "cf2gitTheme";
+
 export function createStore(storage: StorageService) {
   async function getSettings(): Promise<AppSettings> {
     try {
@@ -84,7 +86,11 @@ export function createStore(storage: StorageService) {
 
   async function clearSettings(): Promise<void> {
     try {
+      const savedTheme = (await storage.get(THEME_STORAGE_KEY))[THEME_STORAGE_KEY];
       await storage.clear();
+      if (savedTheme === "light" || savedTheme === "dark") {
+        await storage.set({ [THEME_STORAGE_KEY]: savedTheme });
+      }
     } catch (e: unknown) {
       const msg =
         e instanceof Error

@@ -2,7 +2,7 @@
 
 ## Getting Help
 
-If you need help with CodeforcesSync, here are the best ways to get it:
+If you need help with CF2Git, here are the best ways to get it:
 
 ### Documentation
 

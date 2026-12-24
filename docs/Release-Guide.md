@@ -40,9 +40,9 @@ Pushing the tag triggers `.github/workflows/release.yml` on `ubuntu-latest`. The
 | Optimize & rename | `mv dist dist-chrome` | `dist-chrome/` |
 | Build Firefox | `npm run build:firefox` | `dist/` |
 | Optimize & rename | `mv dist dist-firefox` | `dist-firefox/` |
-| Package Chrome | `zip dist-chrome` | `CodeforcesSync-Chrome-<version>.zip` |
-| Package Edge | copy Chrome ZIP | `CodeforcesSync-Edge-<version>.zip` |
-| Package Firefox | `zip dist-firefox` | `CodeforcesSync-Firefox-<version>.zip` |
+| Package Chrome | `zip dist-chrome` | `CF2Git-Chrome-<version>.zip` |
+| Package Edge | copy Chrome ZIP | `CF2Git-Edge-<version>.zip` |
+| Package Firefox | `zip dist-firefox` | `CF2Git-Firefox-<version>.zip` |
 | Create Release | `gh release create` | GitHub Release with auto-generated notes + 3 ZIPs |
 
 The release notes are generated automatically from merged pull requests and commits since the last tag. If any step fails, the workflow stops and no release is created. Monitor the run at **Actions** → **Release** in the GitHub repository.
@@ -52,7 +52,7 @@ The release notes are generated automatically from merged pull requests and comm
 ### Release Asset Verification
 
 1. Go to the [Releases page](https://github.com/mhdnazrul/CodeforcesSync/releases).
-2. Confirm the new release appears with `CodeforcesSync-Chrome-<version>.zip`, `CodeforcesSync-Edge-<version>.zip`, and `CodeforcesSync-Firefox-<version>.zip`.
+2. Confirm the new release appears with `CF2Git-Chrome-<version>.zip`, `CF2Git-Edge-<version>.zip`, and `CF2Git-Firefox-<version>.zip`.
 3. **Chrome ZIP**: Extract and check `manifest.json` has no `browser_specific_settings` key.
 4. **Edge ZIP**: Must be byte-identical to Chrome ZIP (`sha256sum` match).
 5. **Firefox ZIP**: Extract and check `manifest.json` contains `browser_specific_settings.gecko.id`.
@@ -63,7 +63,7 @@ The release notes are generated automatically from merged pull requests and comm
 |---------|----------|--------|
 | Chrome | `chrome://extensions` → Load unpacked | Popup renders, onboarding flow completes |
 | Edge | `edge://extensions` → Load unpacked | Same behavior as Chrome |
-| Firefox | `about:debugging#/runtime/this-firefox` → Load Temporary Add-on | Popup renders, service worker starts |
+| Firefox 140+ | `about:debugging#/runtime/this-firefox` → Load Temporary Add-on | Popup renders, module background scripts start |
 
 ### OAuth Verification
 
@@ -197,7 +197,7 @@ git push origin main
 
 ### Chrome / Edge
 
-1. Download `CodeforcesSync-Chrome-<version>.zip`.
+1. Download `CF2Git-Chrome-<version>.zip`.
 2. Extract to a folder on your computer.
 3. Open `chrome://extensions` (Chrome) or `edge://extensions` (Edge).
 4. Enable **Developer mode**.
@@ -205,7 +205,7 @@ git push origin main
 
 ### Firefox
 
-1. Download `CodeforcesSync-Firefox-<version>.zip`.
+1. Download `CF2Git-Firefox-<version>.zip`.
 2. Extract to a folder on your computer.
 3. Open `about:debugging#/runtime/this-firefox`.
 4. Click **Load Temporary Add-on** and select the `manifest.json` inside the extracted folder.

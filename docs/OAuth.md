@@ -1,154 +1,56 @@
 # OAuth Flow
 
-CodeforcesSync uses **GitHub OAuth** to authenticate users and obtain an access token for the GitHub REST API. The flow is implemented via a **stateless Vercel broker** that handles the OAuth handshake without storing tokens.
+CF2Git uses GitHub's **Authorization Code Grant with PKCE (S256)** through the Vercel broker in `api/oauth/`.
 
-## Architecture
+## Flow
 
-```
-┌──────────────┐     ┌─────────────────┐     ┌──────────────┐
-│  Extension   │     │  Vercel Broker  │     │   GitHub     │
-│  (Service    │     │  (stateless)    │     │   OAuth      │
-│   Worker)    │     │                 │     │              │
-└──────┬───────┘     └────────┬────────┘     └──────┬───────┘
-       │                      │                      │
-       │  1. OAUTH_START      │                      │
-       │─────────────────────►│                      │
-       │                      │  2. Authorize URL    │
-       │                      │─────────────────────►│
-       │                      │                      │
-       │                      │  3. User approves    │
-       │                      │  (browser redirect)  │
-       │                      │◄─────────────────────│
-       │                      │                      │
-       │  4. Callback with    │                      │
-       │     auth code        │                      │
-       │◄─────────────────────│                      │
-       │                      │                      │
-       │  5. Exchange code    │                      │
-       │     for token        │                      │
-       │─────────────────────►│─────────────────────►│
-       │                      │                      │
-       │  6. Token delivered  │                      │
-       │     via redirect     │                      │
-       │◄─────────────────────│◄─────────────────────│
-       │                      │                      │
-       │  7. Store token      │                      │
-       │     in chrome.       │                      │
-       │     storage.local    │                      │
-       ▼                      ▼                      ▼
-```
+1. The extension creates a random PKCE verifier, its SHA-256 challenge, and an extension CSRF state. It stores the verifier and state in `browserApi.storage.session`.
+2. The extension opens `/api/oauth/authorize`, passing the verifier, challenge, extension state, and browser-generated redirect URI to the broker over HTTPS.
+3. The broker validates the redirect URI and verifies that the supplied challenge matches the verifier. It stores the flow data in a unique, 10-minute, `Secure; HttpOnly; SameSite=Lax` cookie on the broker host.
+4. The broker redirects to GitHub with the PKCE challenge and a separate random nonce as `state`. The verifier and extension state are not included in GitHub-visible state.
+5. GitHub returns an authorization code and nonce to `/api/oauth/callback`. The broker uses the nonce to find the cookie, clears it, and exchanges the code using the cookie-held verifier.
+6. The broker redirects the resulting token, username, and original extension state to the validated extension redirect URI. The extension checks its state, stores the token, and removes its temporary session keys in a `finally` block.
 
-## Flow Details
+The cookie is browser-held, short-lived broker state; the Vercel application does not need a database or KV store. If the user cancels before callback, the cookie expires after 10 minutes.
 
-### 1. Initiation (Extension)
+## Redirect URI validation
 
-The user clicks "Login with GitHub" in the popup. The popup sends an `OAUTH_START` message to the service worker:
+The broker accepts only these extension redirect patterns:
 
-```ts
-const response = await chrome.runtime.sendMessage({ type: "OAUTH_START" });
-```
+- Chrome/Edge extension URI: `chrome-extension://<32-character-id>/oauth-callback`
+- Chromium identity redirect: `https://<32-character-id>.chromiumapp.org/oauth-callback`
+- Firefox identity redirect: `https://<40-character-sha1>.extensions.allizom.org/oauth-callback`
 
-The service worker calls `browserApi.identity.launchWebAuthFlow()` with a URL pointing to the Vercel broker's `/api/oauth/authorize` endpoint.
+The GitHub OAuth App callback URL is configured separately as `OAUTH_CALLBACK_URL` and must be the exact HTTPS broker URL ending in `/api/oauth/callback`. Missing, malformed, localhost, or non-HTTPS values fail closed.
 
-### 2. Authorization (Vercel Broker → GitHub)
+## Token handling
 
-The broker's `authorize.ts` generates:
+The broker necessarily receives the GitHub access token transiently from GitHub during the code exchange. It does not persist the token; it redirects it to the extension's identity callback, where the browser intercepts the redirect. The token is then stored in extension-local storage. Do not describe the flow as one where the broker never sees the token.
 
-- A random **state** parameter (16-byte hex) for CSRF protection.
-- A **code verifier** (cryptographically random) and its **S256 challenge** for PKCE.
-- The `state` and `verifier` are stored in `browserApi.storage.session` (ephemeral, cleared on browser restart).
+## Environment variables
 
-The broker redirects the user to GitHub's OAuth authorization URL with:
-
-- `client_id` — The GitHub OAuth App's client ID.
-- `redirect_uri` — The broker's callback URL.
-- `state` — The CSRF token.
-- `code_challenge` — The PKCE S256 challenge.
-- `code_challenge_method` = `S256`.
-- `scope` = `repo`.
-
-### 3. User Approval (GitHub)
-
-GitHub displays the authorization screen with the requested `repo` scope. The user approves, and GitHub redirects to the broker's callback URL with the `code` and `state` parameters.
-
-### 4. Callback Processing (Vercel Broker)
-
-The broker's `callback.ts`:
-
-1. Validates the `state` parameter against the stored state (verifies via the extension's state comparison — the broker includes the state in the redirect so the extension can verify it).
-2. Exchanges the `code` for an access token by calling GitHub's `/login/oauth/access_token`.
-3. Redirects to the extension's redirect URI (determined by `browserApi.identity.getRedirectURL()`) with token, username, and state as query parameters.
-
-The `307` redirect ensures the HTTP method (GET) is preserved. Chrome's `launchWebAuthFlow` intercepts this redirect and returns the URL to the extension.
-
-### 5. Token Storage (Extension)
-
-The service worker parses the token and username from the redirect URL, then calls:
-
-```ts
-await store.saveSettings({ githubToken: token, githubUsername: username });
-```
-
-The token is now stored in `storage.local` — accessible only to the extension's own origin.
-
-## Security Measures
-
-| Measure | Implementation |
-|---------|---------------|
-| **PKCE (S256)** | Code verifier/challenge generated in the service worker. The broker never sees the verifier. |
-| **CSRF protection** | Random 16-byte hex state token verified on callback. Mismatch rejects the flow. |
-| **Stateless broker** | All flow state encoded into the OAuth `state` parameter. No KV store, no database. |
-| **Token delivery** | Token delivered via the browser's `identity.launchWebAuthFlow()` redirect — never hits a network server the extension doesn't control. |
-| **Redirect URI validation** | Broker validates redirect URIs against a strict regex — rejects malicious URIs. |
-| **Session storage** | Verifier and state live in `chrome.storage.session` — cleared immediately after flow completes. |
-| **No secret leakage** | Client secret only referenced server-side on Vercel — never embedded in extension source. |
-
-## Broker Endpoints
-
-### `GET /api/oauth/authorize`
-
-Initiates the OAuth flow. Redirects to GitHub's authorization URL.
-
-**Query parameters:**
-
-| Param | Required | Description |
-|-------|----------|-------------|
-| `redirect_uri` | Yes | The extension's redirect URI. Chrome/Edge: `chrome-extension://<id>/oauth-callback`. Firefox: `https://<uuid>.extensions.allizom.org/oauth-callback`. Generated by `browserApi.identity.getRedirectURL()`. |
-
-**Response:** 302 redirect to GitHub OAuth authorize URL.
-
-### `GET /api/oauth/callback`
-
-Handles the OAuth callback from GitHub. Exchanges the code for a token.
-
-**Query parameters:**
-
-| Param | Required | Description |
-|-------|----------|-------------|
-| `code` | Yes | Authorization code from GitHub |
-| `state` | Yes | State parameter for validation |
-
-**Response:** 307 redirect to the extension's `redirect_uri` with `token`, `username`, and `state` query parameters. In Chrome/Edge the URI scheme is `chrome-extension://`; in Firefox it is `https://<uuid>.extensions.allizom.org/`.
-
-## Environment Variables
-
-### Vercel (Server-Side)
+### Vercel server-side
 
 | Variable | Description |
 |----------|-------------|
 | `GITHUB_CLIENT_ID` | GitHub OAuth App client ID |
-| `GITHUB_CLIENT_SECRET` | GitHub OAuth App client secret |
+| `GITHUB_CLIENT_SECRET` | GitHub OAuth App client secret; never commit it |
+| `OAUTH_CALLBACK_URL` | Exact HTTPS callback URL registered with the GitHub OAuth App, ending in `/api/oauth/callback` |
 
-### Extension (Build-Time)
+### Extension build-time
 
 | Variable | Description |
 |----------|-------------|
-| `VITE_OAUTH_BROKER_URL` | URL of the Vercel broker deployment |
+| `VITE_OAUTH_BROKER_URL` | HTTPS origin of the Vercel broker, embedded into the extension at build time |
 
-## Threat Model
+The callback URL and `VITE_OAUTH_BROKER_URL` must point to the same deployed broker. For release builds, configure `VITE_OAUTH_BROKER_URL` as a GitHub Actions secret; configure the other three values in Vercel's project environment.
 
-- **Compromised broker** — An attacker who controls the Vercel deployment could swap the token during the callback. Mitigation: the final redirect goes to the extension's own origin (the `identity.getRedirectURL()` scheme), which the browser intercepts locally; the attacker never sees the delivered token. However, a malicious broker could return a different token or deny the flow. This risk is accepted because the broker is stateless and the Vercel deployment is controlled by the project maintainer.
+## Broker endpoints
 
-- **Compromised extension** — The token is stored in `storage.local`, accessible only to the extension's own origin. Other extensions cannot read it.
+### `GET /api/oauth/authorize`
 
-- **Network eavesdropping** — All broker communications are HTTPS. The token is never transmitted in URLs to external servers — only to the local extension redirect URL intercepted by the browser.
+Requires `redirect_uri`, extension `state`, `code_challenge`, `code_challenge_method=S256`, and `code_verifier`. It validates these values, sets the short-lived HttpOnly cookie, and redirects to GitHub with only the broker nonce and PKCE challenge.
+
+### `GET /api/oauth/callback`
+
+Receives GitHub's `code` and broker nonce. It finds and clears the matching cookie, exchanges the code, and redirects the result to the extension URI.

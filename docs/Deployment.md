@@ -2,15 +2,15 @@
 
 ## Platform Requirements
 
-- **Browsers:** Google Chrome (102+), Microsoft Edge (102+), Mozilla Firefox (128+)
-- **Minimum version:** Chrome/Edge 102 (required for `chrome.storage.session` API support, May 2022); Firefox 128 (`storage.session` available since 128)
+- **Browsers:** Google Chrome (102+), Microsoft Edge (102+), Mozilla Firefox (140+)
+- **Minimum version:** Chrome/Edge 102 (required for `chrome.storage.session` API support, May 2022); Firefox 140 (manifest minimum)
 - **GitHub OAuth App:** Required for user authentication (see Section 1)
 - **Distribution:** Pre-built ZIP files via GitHub Releases (recommended for end users)
 
 ### Notes
 
-- **Codeforces statistics** are fetched exclusively from the official Codeforces API (`user.status`, `user.rating`). No unofficial endpoints are used.
-- **Statistics cache:** CF stats are cached for 10 minutes to reduce API load. Cache is stored in `chrome.storage.local` and cleared on extension restart.
+- **Codeforces statistics** are fetched exclusively from the official Codeforces API (`user.status`, `user.info`). No unofficial endpoints are used.
+- **Statistics cache:** CF stats are cached for 10 minutes to reduce API load. Cache is stored in `chrome.storage.local` and cleared by the extension's Reset All action.
 
 ---
 
@@ -22,12 +22,12 @@ Navigate to **Settings → Developer settings → OAuth Apps → New OAuth App**
 
 | Field | Value |
 |-------|-------|
-| **Application name** | `Codeforces Sync` |
-| **Homepage URL** | `https://github.com/<your-username>/CodeforcesSync` |
+| **Application name** | `CF2Git` |
+| **Homepage URL** | `https://github.com/<your-username>/CF2Git` |
 | **Application description** | *(optional)* Syncs Codeforces submissions to a GitHub repository |
 | **Authorization callback URL** | `https://<vercel-deployment>.vercel.app/api/oauth/callback` |
 
-**Important:** The callback URL must match your Vercel project's domain exactly. Replace `<vercel-deployment>` with your actual deployment URL (e.g., `codeforces-sync.vercel.app`).
+**Important:** The callback URL must match your Vercel project's domain exactly. Configure that same full URL as Vercel's `OAUTH_CALLBACK_URL`; there is no localhost fallback.
 
 ### Scopes Requested
 
@@ -53,8 +53,9 @@ Set these in your Vercel project dashboard (**Settings → Environment Variables
 |----------|-------|-------|
 | `GITHUB_CLIENT_ID` | `Iv23...` | From GitHub OAuth App page |
 | `GITHUB_CLIENT_SECRET` | `****************` | From GitHub OAuth App page (generate one) |
+| `OAUTH_CALLBACK_URL` | `https://<vercel-deployment>.vercel.app/api/oauth/callback` | Exact HTTPS callback registered with the GitHub OAuth App |
 
-Both are required — the broker will return HTTP 500 if either is missing.
+All three are required. The broker rejects a missing, malformed, localhost, or non-HTTPS callback URL.
 
 ### Extension (Build-Time)
 
@@ -65,6 +66,7 @@ VITE_OAUTH_BROKER_URL=https://<vercel-deployment>.vercel.app
 ```
 
 This tells the extension's background service worker where to find the OAuth broker.
+For tagged builds, set the same value as the `VITE_OAUTH_BROKER_URL` GitHub Actions secret; the release workflow validates that the secret is a HTTPS origin.
 
 ---
 
@@ -113,7 +115,11 @@ npm run build
 
 The built extension in `dist/` can be:
 - Loaded as an unpacked extension in Chrome (`chrome://extensions` → Load unpacked).
+- Loaded as an unpacked extension in Edge (`edge://extensions` → Load unpacked).
+- Loaded temporarily in Firefox 140+ (`about:debugging#/runtime/this-firefox` → Load Temporary Add-on).
 - Packaged into a ZIP for distribution via GitHub Releases (see [Release-Guide.md](Release-Guide.md)).
+
+`npm run build` and `npm run build:firefox` both replace `dist/`; build and load one target at a time.
 
 ---
 
@@ -121,19 +127,18 @@ The built extension in `dist/` can be:
 
 | Practice | Implementation |
 |----------|---------------|
-| **PKCE (S256)** | Code verifier/challenge generated in background service worker — broker never sees the verifier |
-| **Stateless broker** | All flow state encoded into the OAuth `state` parameter — no KV store, no Redis, no database |
-| **CSRF protection** | Random 16-byte hex state token verified on callback — mismatch rejects the flow |
-| **Token delivery** | Token embedded in URL fragment of `*.chromiumapp.org` redirect — never hits the network |
+| **PKCE (S256)** | GitHub receives the challenge and a random nonce; the verifier is held in a short-lived Secure, HttpOnly, SameSite cookie on the broker host |
+| **CSRF protection** | Extension state is checked on callback; the broker nonce selects the matching cookie |
+| **Token delivery** | Broker receives the token transiently during code exchange and redirects it to the validated extension identity URI; it does not persist the token |
 | **Redirect URI validation** | Broker validates redirect URIs against a strict regex (`[a-p]{32}`) — rejects malicious URIs |
-| **Session storage** | Verifier and state live in `chrome.storage.session` — cleared immediately after flow completes |
+| **Session storage** | Extension verifier and state live in `storage.session` and are removed in `finally`; callback clears the broker cookie |
 | **No secret leakage** | Client secret only referenced server-side on Vercel — never embedded in extension source |
 
 ### Threat Model
 
-- **Compromised broker** — Attacker controls the Vercel deployment. Since the broker is stateless and only relays the token, the attacker could swap the token. Mitigation: the final redirect goes to `*.chromiumapp.org` which Chrome intercepts locally; the attacker never sees the token.
+- **Compromised broker** — An attacker controlling the Vercel deployment can observe or alter the OAuth exchange, including the access token, before redirecting it. Keep Vercel access restricted and rotate the GitHub OAuth client secret if the deployment is compromised.
 - **Compromised extension** — Token stored in `chrome.storage.local` (via `AppSettings`) — accessible only to the extension's own origin.
-- **Network eavesdropping** — All broker communications are HTTPS. Token is never transmitted in URLs to external servers — only to the local `*.chromiumapp.org` redirect.
+- **Network eavesdropping** — All broker communications are HTTPS. The broker receives the token as part of code exchange; it redirects the token to the browser-intercepted extension URI and does not persist it.
 
 ---
 
@@ -155,7 +160,7 @@ Capture the following for release notes or documentation:
 ## 7. Production Readiness Checklist
 
 - [ ] GitHub OAuth App registered with correct callback URL
-- [ ] `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` set in Vercel
+- [ ] `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `OAUTH_CALLBACK_URL` set in Vercel
 - [ ] `.env` file created with `VITE_OAUTH_BROKER_URL`
 - [ ] Broker deployed and endpoints verified
 - [ ] Extension built with `npm run build` (no errors)

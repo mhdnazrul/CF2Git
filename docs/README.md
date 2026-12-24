@@ -1,4 +1,4 @@
-# CodeforcesSync Documentation
+# CF2Git Documentation
 
 ## Table of Contents
 

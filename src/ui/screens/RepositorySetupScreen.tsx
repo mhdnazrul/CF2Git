@@ -1,12 +1,10 @@
 import React, { useState, useRef, useCallback } from "react";
 import { browserApi } from "../../platform/browser";
 import Button from "../components/Button";
-import Stepper from "../components/Stepper";
 import Input from "../components/Input";
 import Footer from "../components/Footer";
 import { useApi } from "../contexts/ApiContext";
 import { safeErrorString, validateGithubRepo } from "../utils/errors";
-import Logo from "../../assets/logo.png"
 
 function parseOwnerRepo(input: string): { owner: string; repo: string } | null {
   const trimmed = input.trim();
@@ -90,64 +88,97 @@ export default function RepositorySetupScreen({ onNext, onBack }: Props) {
   };
 
   const canProceed = validated === "valid" && !loading;
+  const parsedRepository = parseOwnerRepo(url);
+  const previewPath = parsedRepository
+    ? [ `${parsedRepository.owner}/${parsedRepository.repo}`, subdir.trim() ].filter(Boolean).join("/")
+    : "";
 
   return (
-    <div className="flex flex-col h-full bg-[#F4F4F5] overflow-hidden">
-      <div className="flex-1 flex flex-col items-center justify-center p-3 box-border">
-        <div className="flex flex-col items-center w-full max-w-xs min-h-0">
-        <img src={Logo} className="w-16 h-16 rounded-full border-2 border-[#00C853] mb-4 bg-white object-cover shrink-0" alt="CodeSync" />
+    <div className="flex flex-col h-full overflow-hidden bg-background text-foreground">
+      <header className="px-4 pt-3 pb-3 border-b border-border shrink-0">
+        <div className="flex items-center">
+          <Button variant="icon" onClick={onBack} title="Back" aria-label="Go back">
+            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6M9 12h12" />
+            </svg>
+          </Button>
+          <p className="flex-1 text-center text-sm font-semibold">Step 3 of 3</p>
+          <span aria-hidden="true" className="w-8" />
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Setup progress"
+          aria-valuemin={1}
+          aria-valuemax={3}
+          aria-valuenow={3}
+          className="mt-3 flex gap-1.5"
+        >
+          {[0, 1, 2].map((segment) => (
+            <span key={segment} className="h-1.5 flex-1 rounded-full bg-primary" />
+          ))}
+        </div>
+      </header>
 
-        <Stepper step={3} total={3} />
-
-        <div className="mt-4 text-center w-full flex-1 min-h-0 flex flex-col justify-center">
-          <h1 className="text-lg font-bold font-mono mb-1">Link a Repository</h1>
-          <p className="font-mono text-[12px] text-gray-700 leading-tight mb-3">
-            One last step. We need to know which repository you want to push your code to
+      <main className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="w-full max-w-xs mx-auto">
+          <h1 className="text-lg font-bold mb-1">Choose Repository</h1>
+          <p className="text-[12px] text-muted leading-relaxed mb-4">
+            One last step. Choose where accepted solutions should be pushed.
           </p>
 
-          <div className="space-y-2 mb-3 text-left w-full">
+          <div className="space-y-3">
             <Input
-              label="Repository URL"
-              placeholder="Paste the repository URL to push your submissions to."
+              label="GitHub Repository"
+              placeholder="owner/repository"
               value={url}
               onChange={(e) => handleUrlChange(e.target.value)}
               error={urlError}
             />
             {validating && (
-              <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
-                <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none">
+              <div role="status" className="flex items-center gap-2 text-[11px] text-muted">
+                <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                 </svg>
                 Checking repository...
               </div>
             )}
+            {validated === "valid" && (
+              <p role="status" className="flex items-center gap-1.5 text-[11px] text-success">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 12l4 4L19 6" />
+                </svg>
+                Repository verified
+              </p>
+            )}
             <Input
-              label="Subdirectory (Optional)"
-              placeholder="Subdirectory name (e.g. /solutions)"
+              label="Subdirectory (optional)"
+              placeholder="solutions/codeforces"
               value={subdir}
               onChange={(e) => setSubdir(e.target.value)}
             />
           </div>
 
-          {error && <p className="text-[11px] text-red-500 mb-3">{error}</p>}
+          {validated === "valid" && previewPath && (
+            <div className="mt-3 flex items-start gap-2 rounded-lg bg-surface-muted px-3 py-2 text-[11px] text-muted">
+              <svg className="mt-0.5 h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 7h6l2 2h10v10H3z" />
+              </svg>
+              <span className="break-all">{previewPath}</span>
+            </div>
+          )}
 
-          <p className="text-center font-mono text-[11px] text-gray-500 mb-3">
+          {error && <p role="alert" className="mt-3 text-[11px] text-danger">{error}</p>}
+
+          <p className="mt-3 text-center text-[11px] text-muted">
             You can change this later.
           </p>
 
-          <Button variant="primary" size="full" onClick={handleFinish} isLoading={loading} disabled={!canProceed}>
+          <Button variant="primary" size="full" className="mt-3" onClick={handleFinish} isLoading={loading} disabled={!canProceed}>
             Finish Setup
           </Button>
-
-          <div className="mt-3">
-            <Button variant="ghost" size="auto" onClick={onBack}>
-              ← Back
-            </Button>
-          </div>
         </div>
-      </div>
-      </div>
+      </main>
 
       <Footer />
     </div>

@@ -1,8 +1,8 @@
-# Engineering Constitution — CodeforcesSync
+# Engineering Constitution — CF2Git
 
 **Version 1.0.0**
 
-This document is the governing rulebook for all development on the CodeforcesSync project. It applies to every human contributor and every AI tool operating on the codebase.
+This document is the governing rulebook for all development on the CF2Git project. It applies to every human contributor and every AI tool operating on the codebase.
 
 ## 1. Core Principles
 
@@ -65,7 +65,7 @@ All `chrome.*` calls must go through `BrowserAdapter` interfaces in `browser/`. 
 
 ## 8. Error Handling
 
-Never swallow errors in empty `catch` blocks. All errors must be logged with `CodeforcesSync:` prefix. Network errors from GitHub API return structured objects. Storage errors use typed error with `cause` property.
+Never swallow errors in empty `catch` blocks. All errors must be logged with `CF2Git:` prefix. Network errors from GitHub API return structured objects. Storage errors use typed error with `cause` property.
 
 ## 9. Security
 

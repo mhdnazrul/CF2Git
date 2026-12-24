@@ -2,16 +2,16 @@
 
 ## Overview
 
-CodeforcesSync is a Manifest V3 browser extension that bridges Codeforces solving activity with GitHub. It runs as a service worker in the background, polls Codeforces for accepted submissions, extracts source code from open Codeforces tabs, and uploads it to a user-specified GitHub repository.
+CF2Git is a Manifest V3 browser extension that bridges Codeforces solving activity with GitHub. It polls Codeforces for accepted submissions, extracts source code from open Codeforces tabs, and uploads it to a user-specified GitHub repository. The GitHub repository slug remains `CF2Git`.
 
-The extension is built with TypeScript and React, bundled with Vite and the CRXJS plugin, and deploys a stateless OAuth broker on Vercel for GitHub authentication.
+The extension is built with TypeScript and React, bundled with Vite and the CRXJS plugin, and uses a Vercel OAuth broker for GitHub authentication.
 
 ---
 
 ## Folder Structure
 
 ```
-CodeforcesSync/
+CF2Git/
 ├── api/oauth/            # Vercel serverless functions — OAuth broker
 ├── docs/                 # Documentation
 ├── public/               # Static assets (icons, screenshots)
@@ -45,14 +45,15 @@ CodeforcesSync/
 
 ---
 
-## Background Service Worker
+## Background Runtime
 
 **File:** `src/background/background.ts`
 
-The service worker is the extension's central runtime. It is registered in both manifests as:
+The background runtime is configured per browser. Chrome/Edge use a service worker; Firefox 140+ uses module background scripts:
 
 ```
-"background": { "service_worker": "src/background/background.ts" }
+Chrome / Edge: "background": { "service_worker": "src/background/background.ts" }
+Firefox 140+:  "background": { "scripts": ["src/background/background.ts"], "type": "module" }
 ```
 
 ### Responsibilities
@@ -66,11 +67,10 @@ The service worker is the extension's central runtime. It is registered in both 
 
 ### Lifecycle
 
-1. Extension loads → service worker activates.
+1. Extension loads → the browser starts the configured background runtime.
 2. `startScheduler()` creates a `codeforces-sync` alarm with `periodInMinutes: 1`.
 3. On each alarm tick, `runSyncWorker()` is called — it wires together tab queries, API fetches, source extraction, and file upload.
-4. The worker stays alive via the alarm (MV3 keeps the worker alive for ~30s after an event; alarms fire every 60s, so the worker persists across ticks).
-5. If the worker is idle, the browser may terminate it. It restarts on the next alarm or user interaction.
+4. The browser may suspend or terminate an idle MV3 background runtime; alarms or user messages wake it again.
 
 ### Message Protocol
 
@@ -117,7 +117,7 @@ src/platform/browser.ts
 | Alarms callback | `chrome.alarms.get(name, callback)` | `browser.alarms.get(name)` returns Promise | `adapter.ts:81-85` wraps callback API in Promise |
 | Redirect URI | `chrome-extension://<id>/oauth-callback` | `https://<uuid>.extensions.allizom.org/oauth-callback` | `browserApi.identity.getRedirectURL()` returns correct format per browser |
 | Identity API | `chrome.identity.getRedirectURL()` | `browser.identity.getRedirectURL()` | Both work via `browserApi` |
-| Storage session | `chrome.storage.session` | `browser.storage.session` | Firefox 128+ required |
+| Storage session | `chrome.storage.session` | `browser.storage.session` | Firefox 140+ required |
 
 ---
 
@@ -125,7 +125,7 @@ src/platform/browser.ts
 
 **Files:** `src/background/background.ts` (lines 54-142), `api/oauth/`
 
-The extension uses the **Authorization Code Grant with PKCE (S256)** flow, brokered through a stateless Vercel serverless function.
+The extension uses the **Authorization Code Grant with PKCE (S256)** flow through a Vercel broker. The broker uses a short-lived cookie for the verifier; GitHub receives only a random broker nonce in `state`.
 
 ### Flow Diagram
 
@@ -139,17 +139,19 @@ Popup                    Service Worker                Vercel Broker            
   │                          │   code_challenge = SHA256   │                       │
   │                          │   state (CSRF token)        │                       │
   │                          │                             │                       │
-  │                          │── Store in session storage ─│                       │
+  │                          │── Store verifier + state ───│                       │
   │                          │                             │                       │
-  │                          │── launchWebAuthFlow(url) ──►│                       │
-  │                          │                             │─── authorize ────────►│
+  │                          │── authorize + verifier ────►│                       │
+  │                          │                             │── Set HttpOnly cookie │
+  │                          │                             │── state=nonce, S256 ──►│
   │                          │                             │◄──── login page ──────│
   │                          │                             │                       │
-  │                          │◄──── callback with code ────│                       │
-  │                          │                             │─── exchange code ────►│
+  │                          │                             │◄── code + nonce ──────│
+  │                          │                             │── exchange using ────►│
+  │                          │                             │   cookie verifier     │
   │                          │                             │◄──── access token ────│
   │                          │                             │                       │
-  │                          │◄── redirect(token, state) ──│                       │
+  │                          │◄── redirect(token, ext state)│                      │
   │                          │                             │                       │
   │                          │── Verify CSRF state ────────│                       │
   │                          │── Save token to storage ────│                       │
@@ -161,11 +163,12 @@ Popup                    Service Worker                Vercel Broker            
 
 | Measure | Implementation |
 |---------|---------------|
-| PKCE S256 | `crypto.subtle.digest("SHA-256", ...)` computes code challenge |
-| CSRF state | Random 16-byte hex, verified on callback |
+| PKCE S256 | The extension computes the challenge; the broker validates it against the verifier before redirecting to GitHub |
+| CSRF state | The broker sends a random nonce through GitHub; the extension separately verifies its random state |
 | Redirect URI validation | Strict regex whitelist in `api/oauth/_utils.ts` — Chrome, Edge, Firefox patterns |
-| Stateless broker | Vercel function never stores tokens; relays them directly in redirect URL |
-| Session-scoped state | `code_verifier` and `state` stored in `storage.session` (cleared after flow) |
+| Verifier protection | The verifier is stored in a Secure, HttpOnly, SameSite cookie on the broker host for at most 10 minutes; it is not put in GitHub-visible state |
+| Token handling | The broker receives the token during code exchange, redirects it to the extension, and does not persist it |
+| Session-scoped state | Extension `code_verifier` and `state` are removed in `finally`; callback clears the broker cookie |
 
 ---
 
@@ -194,7 +197,7 @@ The sync engine is the core orchestration layer that polls Codeforces, processes
 Tier 1 (Official API)
   └── Inject fetchSubmissions() into open CF tab
   └── Uses tab's session cookies (bypasses Cloudflare)
-  └── Calls user.status API for up to 100,000 submissions
+  └── Calls user.status API for the latest 30 submissions
   └── On success → return submissions
   └── On failure → fall to Tier 2
 
@@ -268,7 +271,7 @@ The popup is a React application mounted in `index.html`. It communicates with t
           │   ├── <DashboardScreen>
           │   └── <SettingsScreen>
           └── Shared components
-              ├── <Button>, <Card>, <Input>, <Stepper>
+              ├── <Button>, <Card>, <Input>
               ├── <Header>, <Footer>
               └── <ErrorBoundary>
 ```
@@ -297,16 +300,16 @@ The popup is a React application mounted in `index.html`. It communicates with t
 
 | Feature | Chrome | Edge | Firefox |
 |---------|--------|------|---------|
-| Minimum version | 102 | 102 | 128 |
+| Minimum version | 102 | 102 | 140 |
 | Manifest version | MV3 | MV3 | MV3 |
-| Service worker | `chrome` API | `chrome` API | `browser` API |
+| Background runtime | Service worker | Service worker | Module background scripts |
 | Storage session | `chrome.storage.session` | `chrome.storage.session` | `browser.storage.session` |
 | Identity API | `chrome.identity` | `chrome.identity` | `browser.identity` |
 | Scripting API | `chrome.scripting` | `chrome.scripting` | `browser.scripting` |
 | Extension ID | Derived from RSA key in manifest | Derived from RSA key | Explicit `gecko.id` in manifest |
 | Redirect URI format | `chrome-extension://<id>/...` | `chrome-extension://<id>/...` (same as Chrome) | `https://<uuid>.extensions.allizom.org/...` |
 
-Firefox requires `browser_specific_settings.gecko.strict_min_version: "128.0"` and an explicit `id` in the manifest. The RSA public key in the Chrome manifest (`manifest.json:31`) is omitted in the Firefox manifest as Firefox does not use it.
+Firefox requires `browser_specific_settings.gecko.strict_min_version: "140.0"` and an explicit ID in the manifest. The Firefox ID is intentionally distinct from the Chrome public key.
 
 ---
 
@@ -374,7 +377,7 @@ The language map (`src/shared/utils/languageMap.ts`) maps Codeforces language na
 ## Key Design Decisions
 
 1. **Dual-tier fetching** — Tier 1 uses the authenticated CF tab session to bypass Cloudflare. Tier 2 (RSS) is a read-only fallback that provides metadata but no source code.
-2. **Stateless OAuth broker** — The Vercel middleware never stores tokens. It relays the access token directly to the extension's redirect URI, minimizing the server-side attack surface.
+2. **OAuth broker** — The Vercel functions use a short-lived browser cookie for PKCE flow state, receive the access token transiently during code exchange, and do not persist it.
 3. **Browser abstraction layer** — All `chrome.*` calls go through typed interfaces. Adding a new browser requires only implementing the interface.
 4. **Schema versioning** — Storage reads include a version check, enabling non-breaking migrations in future updates.
 5. **Exponential backoff** — The sync engine progressively backs off on repeated failures (2x up to 16 minutes), preventing hammering APIs when offline or rate-limited.
