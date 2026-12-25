@@ -54,7 +54,9 @@ class ChromeScriptingService implements ScriptingService {
     const results = await browserApi.scripting.executeScript<unknown[], unknown>(
       injection as chrome.scripting.ScriptInjection<unknown[], unknown>,
     );
-    return results.map((r) => ({ result: r.result }));
+    return Array.isArray(results)
+      ? results.map((r) => ({ result: r?.result }))
+      : [];
   }
 }
 

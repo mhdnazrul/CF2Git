@@ -1,5 +1,19 @@
 import type { Submission } from "../shared/types/codeforces";
 
+export function isSupportedCodeforcesUrl(value: string | undefined): boolean {
+  if (!value) return false;
+
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === "https:" || url.protocol === "http:") &&
+      url.hostname === "codeforces.com"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function generateSubmissionUrl(sub: Submission): string {
   const { id: submissionId, contestId } = sub;
 
@@ -20,6 +34,7 @@ interface RssEntry {
   title: string;
   link: string;
   description: string;
+  creationTimeSeconds?: number;
 }
 
 function decodeXmlText(value: string): string {
@@ -89,6 +104,15 @@ function readXmlLink(block: string): string {
   return preferred?.href || preferred?.text || "";
 }
 
+function readPublishedTimestamp(block: string): number | undefined {
+  const publishedAt =
+    readXmlElement(block, "pubDate") ||
+    readXmlElement(block, "published") ||
+    readXmlElement(block, "updated");
+  const timestamp = Date.parse(publishedAt);
+  return Number.isFinite(timestamp) ? Math.floor(timestamp / 1000) : undefined;
+}
+
 function parseRssEntries(entries: RssEntry[]): Submission[] {
   const submissions: Submission[] = [];
 
@@ -121,6 +145,9 @@ function parseRssEntries(entries: RssEntry[]): Submission[] {
         contestId,
         verdict: "OK",
         programmingLanguage: language,
+        ...(entry.creationTimeSeconds !== undefined
+          ? { creationTimeSeconds: entry.creationTimeSeconds }
+          : {}),
         problem: {
           index: problemIndex,
           name: problemName,
@@ -132,8 +159,10 @@ function parseRssEntries(entries: RssEntry[]): Submission[] {
   return submissions;
 }
 
-export function parseRssFeed(xmlText: string): Submission[] {
+function parseRssFeed(xmlText: string): Submission[] | null {
   try {
+    if (!/<(?:[\w.-]+:)?(?:rss|feed)\b/i.test(xmlText)) return null;
+
     const elements = Array.from(
       xmlText.matchAll(
         /<((?:[\w.-]+:)?(?:item|entry))\b[^>]*>([\s\S]*?)<\/\1\s*>/gi,
@@ -147,15 +176,16 @@ export function parseRssFeed(xmlText: string): Submission[] {
         description:
           readXmlElement(block, "description") ||
           readXmlElement(block, "summary"),
+        creationTimeSeconds: readPublishedTimestamp(block),
       };
     });
 
     return parseRssEntries(entries);
   } catch (e) {
-    console.error(
+    console.warn(
       `CF2Git: [RSS] Parse exception: ${e instanceof Error ? e.message : String(e)}`
     );
-    return [];
+    return null;
   }
 }
 
@@ -168,13 +198,11 @@ export async function fetchRssFeed(
       handle
     )}/submissions`,
   ];
+  let notFoundFeeds = 0;
 
   for (let i = 0; i < feedUrls.length; i++) {
     const feedUrl = feedUrls[i];
     try {
-      console.log(
-        `CF2Git: [RSS Tier 2] Attempt ${i + 1}/${feedUrls.length} — ${feedUrl}`
-      );
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15_000);
       try {
@@ -184,6 +212,11 @@ export async function fetchRssFeed(
           signal: controller.signal,
         });
 
+        if (res.status === 404) {
+          notFoundFeeds++;
+          continue;
+        }
+
         if (!res.ok) {
           console.warn(
             `CF2Git: [RSS Tier 2] HTTP ${res.status} from ${feedUrl}`
@@ -191,7 +224,7 @@ export async function fetchRssFeed(
           continue;
         }
 
-        const contentType = res.headers.get("content-type") || "";
+        const contentType = (res.headers.get("content-type") || "").toLowerCase();
         if (!contentType.includes("xml") && !contentType.includes("atom")) {
           console.warn(
             `CF2Git: [RSS Tier 2] Unexpected Content-Type: ${contentType}`
@@ -200,24 +233,25 @@ export async function fetchRssFeed(
         }
 
         const xmlText = await res.text();
-        if (!xmlText || xmlText.length < 100) {
+        if (!xmlText.trim()) {
           console.warn(
-            `CF2Git: [RSS Tier 2] Empty or too-short response: ${xmlText.length} chars`
+            `CF2Git: [RSS Tier 2] Empty response from ${feedUrl}`
           );
           continue;
         }
 
         const submissions = parseRssFeed(xmlText);
-        if (submissions.length > 0) {
-          console.log(
-            `CF2Git: [RSS Tier 2] SUCCESS. Parsed ${submissions.length} submission(s).`
+        if (submissions === null) {
+          console.warn(
+            `CF2Git: [RSS Tier 2] Invalid RSS/Atom response from ${feedUrl}`
           );
-          return submissions;
+          continue;
         }
 
-        console.warn(
-          `CF2Git: [RSS Tier 2] Feed parsed but contains 0 accepted submissions.`
+        console.log(
+          `CF2Git: [RSS Tier 2] SUCCESS. Parsed ${submissions.length} accepted submission(s).`
         );
+        return submissions;
       } finally {
         clearTimeout(timer);
       }
@@ -233,6 +267,12 @@ export async function fetchRssFeed(
         );
       }
     }
+  }
+
+  if (notFoundFeeds === feedUrls.length) {
+    console.info(
+      "CF2Git: [RSS Tier 2] RSS and Atom feeds are unavailable (HTTP 404).",
+    );
   }
 
   return null;

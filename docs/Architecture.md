@@ -2,7 +2,7 @@
 
 ## Overview
 
-CF2Git is a Manifest V3 browser extension that bridges Codeforces solving activity with GitHub. It polls Codeforces for accepted submissions, extracts source code from open Codeforces tabs, and uploads it to a user-specified GitHub repository. The GitHub repository slug remains `CF2Git`.
+CF2Git is a Manifest V3 browser extension that bridges Codeforces solving activity with GitHub. It polls Codeforces for accepted submissions, extracts source code from Codeforces submission pages, and uploads it to a user-specified GitHub repository. Product branding is CF2Git; existing repository links retain their current URL.
 
 The extension is built with TypeScript and React, bundled with Vite and the CRXJS plugin, and uses a Vercel OAuth broker for GitHub authentication.
 
@@ -23,7 +23,6 @@ CF2Git/
 │   ├── codeforces/       # Codeforces API client, RSS feed parser, URL helpers
 │   ├── content/          # Content scripts injected into Codeforces tabs
 │   ├── github/           # GitHub REST API client, token management, file upload
-│   ├── hooks/            # React hooks
 │   ├── platform/         # Cross-browser API accessor (chrome vs browser)
 │   ├── shared/           # Shared types, utilities, encoding, formatters
 │   │   ├── types/        # TypeScript interfaces (browser, codeforces)
@@ -114,7 +113,7 @@ src/platform/browser.ts
 
 | API | Chrome | Firefox | Adapter Handling |
 |-----|--------|---------|-----------------|
-| Alarms callback | `chrome.alarms.get(name, callback)` | `browser.alarms.get(name)` returns Promise | `adapter.ts:81-85` wraps callback API in Promise |
+| Alarms | `chrome.alarms.get(name)` returns Promise | `browser.alarms.get(name)` returns Promise | Adapter normalizes the returned alarm |
 | Redirect URI | `chrome-extension://<id>/oauth-callback` | `https://<uuid>.extensions.allizom.org/oauth-callback` | `browserApi.identity.getRedirectURL()` returns correct format per browser |
 | Identity API | `chrome.identity.getRedirectURL()` | `browser.identity.getRedirectURL()` | Both work via `browserApi` |
 | Storage session | `chrome.storage.session` | `browser.storage.session` | Firefox 140+ required |
@@ -184,29 +183,30 @@ The sync engine is the core orchestration layer that polls Codeforces, processes
 2. **Guard checks** — if a sync is already running or the engine is in backoff, the tick is skipped.
 3. **Streak break check** — if the last accepted submission is older than 1 day, the streak resets to 0.
 4. **Credential check** — if no GitHub token, repo, or CF handle is configured, the sync aborts.
-5. **Tab discovery** — queries `*://*.codeforces.com/*` tabs to find an active CF session.
-6. **Dual-tier fetch** — fetches submissions via Tier 1 (API) or Tier 2 (RSS fallback).
-7. **Source extraction** — for each new accepted submission, extracts source code from the CF tab or opens a temporary tab.
+5. **Tab discovery** — queries completed `*://codeforces.com/*` tabs for an authenticated CF session.
+6. **Dual-tier fetch** — fetches submissions via Tier 1 (API) or Tier 2 (RSS/Atom fallback).
+7. **Source extraction** — for each new accepted submission, opens a temporary tab and polls the page for up to 30 seconds.
 8. **File upload** — uploads source to GitHub via PUT `/repos/{owner}/{repo}/contents/{path}`.
 9. **Streak update** — computes and persists new streak values.
-10. **Rate limiting** — 2500ms delay between uploads; exponential backoff on failure.
+10. **Rate limiting** — 2500ms delay between uploads; capped exponential backoff when both submission-fetch tiers fail.
 
 ### Dual-Tier Submission Fetching
 
 ```
 Tier 1 (Official API)
-  └── Inject fetchSubmissions() into open CF tab
+  └── Inject fetchSubmissions() into a completed codeforces.com tab
   └── Uses tab's session cookies (bypasses Cloudflare)
   └── Calls user.status API for the latest 30 submissions
-  └── On success → return submissions
-  └── On failure → fall to Tier 2
+  └── On success → return submissions (including a valid empty result)
+  └── On unavailable/restricted tab or fetch failure → fall to Tier 2
 
 Tier 2 (RSS Feed)
-  └── Parses Codeforces RSS feed at /profile/{handle}/feed
+  └── Tries /rss/submissions/user/{handle}, then /atom/user/{handle}/submissions
   └── Returns metadata (contest ID, problem index, verdict, language)
-  └── No source code available
-  └── On failure → record backoff, skip tick
+  └── HTTP 404 means the feed is unavailable; both tiers failing activates backoff
 ```
+
+Source extraction is a separate step: a temporary submission tab is opened even when the RSS tier supplied the submission metadata.
 
 ### Retry Engine
 

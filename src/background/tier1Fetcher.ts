@@ -1,6 +1,20 @@
 import type { Submission } from "../shared/types/codeforces";
-import type { TabsService, ScriptingService } from "../shared/types/browser";
+import type { Tab, TabsService, ScriptingService } from "../shared/types/browser";
+import { isSupportedCodeforcesUrl } from "../codeforces";
 import { fetchSubmissions, type InjectedFetchResult } from "../content/tier1Fetcher";
+
+function isInjectedFetchResult(value: unknown): value is InjectedFetchResult {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+
+  const result = value as Record<string, unknown>;
+  return (
+    typeof result.ok === "boolean" &&
+    typeof result.status === "number" &&
+    typeof result.isHtml === "boolean" &&
+    Object.prototype.hasOwnProperty.call(result, "body") &&
+    (result.error === undefined || typeof result.error === "string")
+  );
+}
 
 export async function fetchCodeforcesSubmissionsTier1(
   cfTabId: number,
@@ -21,40 +35,58 @@ export async function fetchCodeforcesSubmissionsTier1(
     }
 
     try {
-      let tabStillExists = true;
+      let tab: Tab;
       try {
-        await tabs.get(cfTabId);
+        tab = await tabs.get(cfTabId);
       } catch {
-        tabStillExists = false;
-      }
-
-      if (!tabStillExists) {
-        lastError = "CF tab closed during retry";
         console.warn(
-          `CF2Git: [API Tier 1] ${lastError}. Failing over to Tier 2.`,
+          `CF2Git: [API Tier 1] Cannot access Codeforces tab; failing over to Tier 2.`,
         );
         return null;
       }
 
-      const injectionResult = await scripting.executeScript({
-        target: { tabId: cfTabId },
-        func: fetchSubmissions as (...args: unknown[]) => unknown,
-        args: [apiUrl],
-      });
-
-      const raw = (injectionResult?.[0]?.result) as InjectedFetchResult | undefined;
-
-      if (!raw) {
-        lastError = "Script injection returned no result";
-        console.error(
-          `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
+      if (
+        tab.status !== "complete" ||
+        !isSupportedCodeforcesUrl(tab.url)
+      ) {
+        console.info(
+          "CF2Git: [API Tier 1] Skipping injection into a non-ready or unsupported tab; failing over to Tier 2.",
         );
-        continue;
+        return null;
       }
+
+      let injectionResult: unknown;
+      try {
+        injectionResult = await scripting.executeScript({
+          target: { tabId: cfTabId },
+          func: fetchSubmissions as (...args: unknown[]) => unknown,
+          args: [apiUrl],
+        });
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.warn(
+          `CF2Git: [API Tier 1] Script injection is unavailable in this tab (${message}); failing over to Tier 2.`,
+        );
+        return null;
+      }
+
+      const rawResult = Array.isArray(injectionResult)
+        ? injectionResult[0]?.result
+        : undefined;
+
+      if (!isInjectedFetchResult(rawResult)) {
+        lastError = "Script injection returned no usable result";
+        console.warn(
+          `CF2Git: [API Tier 1] ${lastError}; failing over to Tier 2.`,
+        );
+        return null;
+      }
+
+      const raw = rawResult;
 
       if (raw.error && !raw.ok) {
         lastError = `Network error: ${raw.error}`;
-        console.error(
+        console.warn(
           `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
         );
         continue;
@@ -76,7 +108,7 @@ export async function fetchCodeforcesSubmissionsTier1(
           return null;
         }
         lastError = `HTTP ${raw.status}`;
-        console.error(
+        console.warn(
           `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
         );
         continue;
@@ -86,9 +118,8 @@ export async function fetchCodeforcesSubmissionsTier1(
 
       if (data === null || typeof data !== "object" || Array.isArray(data)) {
         lastError = "Response body is not a plain object";
-        console.error(
+        console.warn(
           `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
-          data,
         );
         continue;
       }
@@ -101,7 +132,7 @@ export async function fetchCodeforcesSubmissionsTier1(
             ? cfResponse["comment"]
             : "none";
         lastError = `CF API status="${cfResponse["status"]}" comment="${comment}"`;
-        console.error(
+        console.warn(
           `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
         );
         continue;
@@ -109,9 +140,8 @@ export async function fetchCodeforcesSubmissionsTier1(
 
       if (!Array.isArray(cfResponse["result"])) {
         lastError = "CF API result field is not an array";
-        console.error(
+        console.warn(
           `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
-          data,
         );
         continue;
       }
@@ -124,8 +154,8 @@ export async function fetchCodeforcesSubmissionsTier1(
       return resultArray;
     } catch (e: unknown) {
       lastError = e instanceof Error ? e.message : String(e);
-      console.error(
-        `CF2Git: [API Tier 1] Attempt ${attempt} — Unexpected exception: ${lastError}`,
+      console.warn(
+        `CF2Git: [API Tier 1] Attempt ${attempt} — Request unavailable: ${lastError}`,
       );
     }
   }

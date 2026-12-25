@@ -85,14 +85,22 @@ jobs:
         run: npm run lint
 
       - name: Extract version from tag
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          MANIFEST_VERSION=${VERSION%%-*}
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "MANIFEST_VERSION=$MANIFEST_VERSION" >> "$GITHUB_ENV"
 
       - name: Write release version to source files
         run: |
           node -e "
             const fs = require('fs');
-            const ver = process.env.VERSION;
-            ['package.json', 'manifest.json', 'manifest.firefox.json'].forEach(f => {
+            const versions = {
+              'package.json': process.env.VERSION,
+              'manifest.json': process.env.MANIFEST_VERSION,
+              'manifest.firefox.json': process.env.MANIFEST_VERSION
+            };
+            Object.entries(versions).forEach(([f, ver]) => {
               const p = JSON.parse(fs.readFileSync(f, 'utf8'));
               p.version = ver;
               fs.writeFileSync(f, JSON.stringify(p, null, 2) + '\n');
@@ -109,10 +117,11 @@ jobs:
           echo "manifest.json:        $MAN_VER"
           echo "manifest.firefox.json: $FF_VER"
           echo "Git tag:              ${{ env.VERSION }}"
+          echo "Manifest version:     ${{ env.MANIFEST_VERSION }}"
           [[ "$PKG_VER" == "${{ env.VERSION }}" ]] || { echo "FAIL: package.json version mismatch"; exit 1; }
-          [[ "$MAN_VER" == "${{ env.VERSION }}" ]] || { echo "FAIL: manifest.json version mismatch"; exit 1; }
-          [[ "$FF_VER" == "${{ env.VERSION }}" ]] || { echo "FAIL: manifest.firefox.json version mismatch"; exit 1; }
-          echo "✓ All versions match: ${{ env.VERSION }}"
+          [[ "$MAN_VER" == "${{ env.MANIFEST_VERSION }}" ]] || { echo "FAIL: manifest.json version mismatch"; exit 1; }
+          [[ "$FF_VER" == "${{ env.MANIFEST_VERSION }}" ]] || { echo "FAIL: manifest.firefox.json version mismatch"; exit 1; }
+          echo "✓ Package matches release tag; both manifests match: ${{ env.MANIFEST_VERSION }}"
 
       - name: Clear release build staging directories
         run: rm -rf dist dist-chrome dist-firefox

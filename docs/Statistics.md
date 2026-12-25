@@ -13,22 +13,7 @@ src/statistics/
 
 ### Current Streak
 
-The current streak is the number of consecutive days (ending today) on which the user had at least one accepted submission.
-
-**Algorithm:**
-
-```
-1. Load solvedDays array (sorted, ISO date strings)
-2. Start from today and count backward
-3. For each day going backward:
-   - If the day has a solved submission → increment streak
-   - If the day has no solved submission → break
-4. Return the count
-```
-
-- Today counts if the user has at least one accepted submission today.
-- If the user did not solve anything yesterday but has a submission last week, the streak is 0 (broken).
-- The streak resets to 0 after any day with zero accepted submissions.
+When a new accepted submission is synced, its local submission date (`creationTimeSeconds`) is added to `solvedDays`. The streak increments if the previous accepted date was yesterday, stays unchanged if it was the same day, and starts at 1 otherwise. A sync-cycle check resets a nonzero current streak to 0 when the last accepted date is older than yesterday. `solvedDays` is pruned to the most recent 30 days. If a feed entry has no usable timestamp, the sync records the upload without inventing a solve date.
 
 ### Best Streak
 
@@ -64,8 +49,8 @@ Sync Engine processes new AC submissions
        │
        ▼
 statistics/index.ts:
-  - Adds today's date to solvedDays
-  - Recalculates currentStreak
+  - Adds the submission's local date to solvedDays
+  - Updates currentStreak based on the previous accepted date
   - Updates bestStreak if needed
        │
        ▼
@@ -96,29 +81,37 @@ The `src/cfstats/` module fetches additional Codeforces profile data for the das
 
 ```ts
 interface CfStats {
-  rating: number;           // Current rating
-  rank: string;             // e.g., "master", "expert"
-  totalProblems: number;    // Total problems solved (all time)
-  contributions: number;    // Contribution count
-  friendOfCount: number;    // Number of users who have this user as a friend
+  totalSubmissions: number;
+  accepted: number;
+  wrongAnswer: number;
+  timeLimitExceeded: number;
+  runtimeError: number;
+  compilationError: number;
+  memoryLimitExceeded: number;
+  outputLimitExceeded: number;
+  presentationError: number;
+  uniqueSolvedProblems: number;
+  acceptanceRate: number;
+  currentRating: number | null;
+  maxRating: number | null;
+  currentRank: string | null;
+  maxRank: string | null;
 }
 ```
 
 ### How It Works
 
-1. Fetches `user.status` (last 100K submissions) to count unique solved problems.
-2. Fetches `user.rating` (rating history) to get current rating and rank.
-3. Fetches user info from the profile page for contributions and friend count.
-4. Both API fetches share an `AbortController` — failure in one cancels the other.
+1. Fetches up to 100,000 recent submissions from `user.status` for verdict totals and unique solved problems.
+2. Fetches `user.info` for current/max rating and rank.
+3. Both API requests share a 15-second `AbortController` timeout.
 
 ### Caching
 
 CfStats are cached for **10 minutes**:
 
-- The popup requests fresh stats via `FETCH_CF_STATS` message.
-- The background worker fetches from the API and returns the result.
-- No server-side cache — each fetch hits the Codeforces API directly.
-- Cache TTL is managed client-side by the popup (it only requests stats if 10 minutes have passed since the last fetch).
+- The popup requests stats via `FETCH_CF_STATS`; the background reads/writes the local cache.
+- The cache persists across service-worker restarts and is cleared by Reset All.
+- No server-side cache is used.
 
 ## Error States
 

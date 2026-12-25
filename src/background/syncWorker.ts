@@ -21,7 +21,7 @@ export async function runSyncWorker(
 ): Promise<void> {
   const services = {
     findCodeforcesTab: async () => {
-      const codeforcesTabs = await tabs.query({ url: "*://*.codeforces.com/*" });
+      const codeforcesTabs = await tabs.query({ url: "*://codeforces.com/*" });
       const readyTab = codeforcesTabs.find(
         (candidate) => candidate.status === "complete" && candidate.id != null,
       );

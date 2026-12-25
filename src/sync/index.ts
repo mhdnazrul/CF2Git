@@ -135,25 +135,39 @@ async function checkStreakBreak(
   }
 }
 
-async function updateStreak(storage: SyncStorage): Promise<void> {
-  try {
-    const settings = await storage.getSettings();
-    const result = computeStreak(
-      settings.currentStreak,
-      settings.lastAcceptedDate,
-      settings.solvedDays,
-      settings.bestStreak,
-    );
-    await storage.saveSettings({
-      currentStreak: result.newStreak,
-      bestStreak: result.newBestStreak,
-      lastAcceptedDate: result.newLastAcceptedDate,
-      solvedDays: result.updatedSolvedDays,
-    });
-    console.log(`CF2Git: Streak updated → ${result.newStreak} (best: ${result.newBestStreak})`);
-  } catch (e) {
-    console.error("CF2Git: Streak update error", e);
+async function updateStreak(
+  storage: SyncStorage,
+  submission: Submission,
+): Promise<
+  | Pick<
+      AppSettings,
+      "currentStreak" | "bestStreak" | "lastAcceptedDate" | "solvedDays"
+    >
+  | null
+> {
+  if (
+    typeof submission.creationTimeSeconds !== "number" ||
+    !Number.isFinite(submission.creationTimeSeconds)
+  ) {
+    return null;
   }
+  const submissionDate = new Date(submission.creationTimeSeconds * 1000);
+  if (Number.isNaN(submissionDate.getTime())) return null;
+
+  const settings = await storage.getSettings();
+  const result = computeStreak(
+    settings.currentStreak,
+    settings.lastAcceptedDate,
+    settings.solvedDays,
+    settings.bestStreak,
+    submissionDate,
+  );
+  return {
+    currentStreak: result.newStreak,
+    bestStreak: result.newBestStreak,
+    lastAcceptedDate: result.newLastAcceptedDate,
+    solvedDays: result.updatedSolvedDays,
+  };
 }
 
 async function fetchSubmissionsDualTier(
@@ -180,7 +194,7 @@ async function fetchSubmissionsDualTier(
     return tier2Result;
   }
 
-  console.error(
+  console.warn(
     "CF2Git: [Dual Tier] Both Tier 1 (API) and Tier 2 (RSS) failed. " +
       "Activating exponential backoff.",
   );
@@ -257,9 +271,11 @@ async function processSubmissions(
 
     if (success) {
       console.log(`CF2Git: ✅ Synced ${submissionId} to GitHub`);
+      const streakUpdate = await updateStreak(storage, sub);
       try {
         await storage.saveSettings({
           syncedSubmissions: [...synced, submissionId],
+          ...(streakUpdate ?? {}),
         });
       } catch (error: unknown) {
         console.error(
@@ -269,7 +285,11 @@ async function processSubmissions(
         throw error;
       }
       synced.add(submissionId);
-      await updateStreak(storage);
+      if (streakUpdate) {
+        console.log(
+          `CF2Git: Streak updated → ${streakUpdate.currentStreak} (best: ${streakUpdate.bestStreak})`,
+        );
+      }
       services.notify("SYNC_SUCCESS");
     } else {
       console.error(

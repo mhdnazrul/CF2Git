@@ -110,7 +110,7 @@ The extension falls back to parsing the Codeforces RSS feed. The RSS feed contai
 
 ### How does the sync engine handle rate limits?
 
-- GitHub API: The extension retries failed requests up to 3 times with exponential backoff (1s, 2s, 4s). GET requests time out at 10 seconds, PUT requests at 30 seconds.
+- GitHub API: transient network and server failures are retried up to 4 times with backoff. GET requests time out at 10 seconds, PUT requests at 30 seconds, and long rate-limit waits are deferred to a later sync cycle.
 - Codeforces API: The extension polls every 60 seconds, well below the rate limit threshold.
 
 ### Can I run the extension on multiple machines?

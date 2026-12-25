@@ -9,6 +9,16 @@ export interface InjectedFetchResult {
 const FETCH_TIMEOUT_MS = 15_000;
 
 export async function fetchSubmissions(url: string): Promise<InjectedFetchResult> {
+  if (typeof url !== "string" || !url.trim()) {
+    return {
+      ok: false,
+      status: 0,
+      body: null,
+      isHtml: false,
+      error: "Invalid API URL",
+    };
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
@@ -24,7 +34,7 @@ export async function fetchSubmissions(url: string): Promise<InjectedFetchResult
       },
     });
 
-    const contentType = res.headers.get("content-type") ?? "";
+    const contentType = (res.headers.get("content-type") ?? "").toLowerCase();
     const isHtml = contentType.includes("text/html");
 
     if (!res.ok) {

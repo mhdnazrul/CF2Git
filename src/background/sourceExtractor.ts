@@ -1,7 +1,6 @@
 import type { Submission } from "../shared/types/codeforces";
 import type { Tab, TabsService, ScriptingService } from "../shared/types/browser";
-import { unescapeHtml } from "../shared/utils/encoding";
-import { generateSubmissionUrl } from "../codeforces";
+import { generateSubmissionUrl, isSupportedCodeforcesUrl } from "../codeforces";
 import {
   extractSourceCode,
   type SourceExtractionResult,
@@ -175,35 +174,71 @@ export async function fetchSourceCode(
 
     await waitForTabComplete(tabs, tab.id, deadline, submissionId);
 
+    let readyTab: Tab;
+    try {
+      readyTab = await withinTabBudget(
+        tabs.get(tab.id),
+        deadline,
+        timeoutMessage,
+      );
+    } catch {
+      console.warn(
+        `CF2Git: [Extraction] Submission tab ${tab.id} is no longer available.`,
+      );
+      return null;
+    }
+    if (
+      readyTab.status !== "complete" ||
+      !isSupportedCodeforcesUrl(readyTab.url)
+    ) {
+      console.info(
+        `CF2Git: [Extraction] Submission tab ${tab.id} is not ready or is outside Codeforces.`,
+      );
+      return null;
+    }
+
     let lastResult: SourceExtractionResult = {
       status: "pending",
       reason: "not-ready",
     };
+    let missingResultObserved = false;
     while (Date.now() < deadline) {
-      const results = await withinTabBudget(
-        scripting.executeScript({
-          target: { tabId: tab.id },
-          func: extractSourceCode,
-        }),
-        deadline,
-        timeoutMessage,
-      );
+      let results: { result?: unknown }[];
+      try {
+        results = await withinTabBudget(
+          scripting.executeScript({
+            target: { tabId: tab.id },
+            func: extractSourceCode,
+          }),
+          deadline,
+          timeoutMessage,
+        );
+      } catch (error: unknown) {
+        if (Date.now() >= deadline) throw error;
+        const message = error instanceof Error ? error.message : String(error);
+        console.warn(
+          `CF2Git: [Extraction] Script injection unavailable for submission ${submissionId}: ${message}`,
+        );
+        return null;
+      }
 
-      const result = results?.[0]?.result;
+      const result = Array.isArray(results) ? results[0]?.result : undefined;
       if (isSourceExtractionResult(result)) {
         if (result.status === "found") {
           console.log(
             `CF2Git: [Extraction OK] Submission ${submissionId}`,
           );
-          return unescapeHtml(result.source);
+          return result.source;
         }
         if (result.status === "blocked") {
-          console.error(
+          console.warn(
             `CF2Git: [Extraction Blocked] Login required for submission ${submissionId}`,
           );
           return null;
         }
         lastResult = result;
+      } else {
+        missingResultObserved = true;
       }
 
       const remainingMs = deadline - Date.now();
@@ -214,9 +249,15 @@ export async function fetchSourceCode(
       }
     }
 
-    console.error(
-      `CF2Git: [Extraction Failed] ${describePendingResult(lastResult)} for ${submissionId}`,
-    );
+    if (missingResultObserved) {
+      console.warn(
+        `CF2Git: [Extraction Failed] Script injection returned no usable result within the 30s budget for ${submissionId}.`,
+      );
+    } else {
+      console.error(
+        `CF2Git: [Extraction Failed] ${describePendingResult(lastResult)} for ${submissionId}`,
+      );
+    }
     return null;
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);

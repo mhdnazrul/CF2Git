@@ -2,7 +2,7 @@ import { createContext, createElement, useCallback, useContext, useEffect, useSt
 import type { ReactNode } from "react";
 import { browserApi } from "../platform/browser";
 
-export type Theme = "light" | "dark";
+type Theme = "light" | "dark";
 
 interface ThemeContextValue {
   theme: Theme;

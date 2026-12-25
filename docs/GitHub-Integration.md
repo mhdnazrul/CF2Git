@@ -33,12 +33,11 @@ Request body:
 ```json
 {
   "message": "Add solution to 1234A - Problem Name",
-  "content": "base64-encoded-source-code",
-  "sha": null
+  "content": "base64-encoded-source-code"
 }
 ```
 
-- `sha` is omitted for new files; for existing files the SHA is fetched first via `GET /repos/{owner}/{repo}/contents/{path}`.
+- `sha` is omitted for new files; for existing files the SHA is fetched first via `GET /repos/{owner}/{repo}/contents/{path}` and added to the request.
 - If the file already exists and the SHA is provided, GitHub replaces the existing file.
 
 ### File Existence Check
@@ -82,9 +81,9 @@ interface GithubCredentialStore {
 
 ### Retry Mechanism
 
-The module does NOT implement its own retry. Instead, the sync engine wraps upload calls with a retry engine that handles failures (see [Sync-Engine.md](Sync-Engine.md)).
+The GitHub client retries transient network and server failures internally. It also handles rate-limit responses with bounded waits; see [Sync-Engine.md](Sync-Engine.md) for the separate Codeforces fetch backoff.
 
-The sync engine retries failed operations up to 3 times with exponential backoff (1s, 2s, 4s).
+Failed uploads remain eligible for a later sync cycle because they are not marked synced.
 
 ### Error Handling
 
@@ -92,7 +91,7 @@ Errors are returned as structured objects:
 
 | Condition | Response |
 |-----------|----------|
-| HTTP 403 (token invalid/expired) | `TOKEN_EXPIRED` message sent to popup |
+| HTTP 401 (token invalid/expired) | `TOKEN_EXPIRED` message sent to popup |
 | HTTP 404 (repo/file not found) | Returns `false` — caller handles |
 | HTTP 409 (conflict) | Returns `false` — caller may retry |
 | Network error | Returns `false` — caller retries |
@@ -106,24 +105,24 @@ When the token is expired, a `TOKEN_EXPIRED` message is broadcast to the popup, 
 Files are uploaded to GitHub with paths in the format:
 
 ```
-[subdirectory/]{contestId}/{submissionId}.{ext}
+[subdirectory/]{contestId}{problemIndex}_{sanitizedProblemName}.{ext}
 ```
 
 Where:
 - `subdirectory` — Optional user-configured folder (e.g., `solutions/`).
-- `contestId` — The Codeforces contest ID.
-- `submissionId` — The Codeforces submission ID (ensures uniqueness).
+- `contestId` and `problemIndex` — The Codeforces problem identifier.
+- `sanitizedProblemName` — The problem name with unsupported filename characters removed.
 - `ext` — File extension mapped from the Codeforces language tag (e.g., `.cpp`, `.py`, `.java`).
 
-Example: `solutions/1234/98765432.cpp`
+Example: `solutions/1234A_Two_Problems.cpp`
 
 ## Token Expiry
 
-The `GithubHandler` constructor accepts a callback that is invoked when the API responds with `403` (token expired or invalid):
+The `GithubHandler` constructor accepts a callback that is invoked when the API responds with `401` (token expired or invalid):
 
 ```ts
 const github = new GithubHandler(credentialStore, () => {
-  runtime.sendMessage({ type: "TOKEN_EXPIRED" });
+  runtime.sendMessage({ type: "TOKEN_EXPIRED" }).catch(() => {});
 });
 ```
 
