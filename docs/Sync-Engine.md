@@ -19,11 +19,12 @@ The sync cycle is triggered every **60 seconds** by Chrome Alarms:
 3. Load settings and check for a broken streak
 4. Fetch submissions using Tier 1 (a completed Codeforces tab) or Tier 2 (RSS/Atom)
 5. Filter accepted submissions and deduplicate by string submission ID
-6. For each new accepted submission:
+6. For up to five new accepted submissions per cycle:
    - Open an inactive submission tab and poll for source code (up to 30 seconds)
    - Determine the file path and Base64-encode source code
    - Check if the file exists on GitHub (GET), then upload it (PUT)
    - On success, save the synced ID and streak fields together
+   - Stop the cycle after the first source extraction failure
 7. Broadcast SYNC_SUCCESS after state is saved
 ```
 
@@ -76,7 +77,7 @@ For each submission to sync:
 
 ## Retry Engine
 
-The sync engine uses an in-memory backoff for repeated submission-fetch failures:
+The sync engine uses an in-memory backoff for Codeforces blocks and repeated sync failures:
 
 ```ts
 const retry = createRetryEngine();
@@ -90,13 +91,14 @@ const retry = createRetryEngine();
 | Initial delay | 30 seconds |
 | Backoff factor | 2x |
 | Maximum delay | 16 minutes |
-| What triggers backoff | Both Codeforces fetch tiers fail, or the sync loop throws |
+| What triggers backoff | Codeforces HTTP 403/429 or Cloudflare challenge, source extraction failure, both fetch tiers failing, or the sync loop throwing |
 
-The backoff state is in memory and resets if the MV3 worker is terminated.
+The backoff state is stored under a separate `cf2gitSyncRetryState` key in `browserApi.storage.local`, outside `AppSettings`, and is restored before each sync. Reset All clears it along with other extension data. If storage reads or writes fail, the active worker falls back to its in-memory state and logs the failure.
 
 ### Retry Behavior
 
-- **Source extraction failure** — the submission remains unsynced and is attempted again on a later cycle.
+- **Source extraction failure** — the submission remains unsynced, the current cycle stops, and the next attempt waits for the backoff.
+- **Per-cycle source cap** — at most five new submissions are opened in temporary tabs per cycle; remaining submissions are eligible on later cycles.
 - **GitHub upload failure** — the submission remains unsynced; the GitHub client retries transient fetch/5xx errors internally.
 - **Empty valid feed** — treated as a successful fetch, so it does not increase backoff.
 
@@ -141,5 +143,5 @@ The following state is persisted in `chrome.storage.local`:
 | GitHub API returns 401 | Token expired/revoked — `TOKEN_EXPIRED` message sent to popup. |
 | GitHub API returns 403 | Rate-limited responses are deferred; other failures are logged and retried on a later cycle. |
 | GitHub API returns 409 (conflict) | Upload fails; the submission remains eligible for a later cycle. |
-| Source page is blocked or source remains unavailable | The submission is not marked synced and is retried on a later cycle. |
+| Source page is blocked or source remains unavailable | The submission is not marked synced; the cycle stops and the retry backoff is activated. |
 | Storage write failure after upload | The submission is not marked synced; a later cycle can safely retry the upload. |

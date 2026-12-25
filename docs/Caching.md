@@ -29,6 +29,7 @@ Codeforces verdict totals, unique solved problems, acceptance rate, current/max 
 - **Time-based:** Stats expire after 10 minutes.
 - **Reset All:** Clears the cache while preserving the saved theme preference.
 - **Service-worker restart:** Does not clear the persisted cache.
+- **Theme default:** Dark mode is used when no valid `cf2gitTheme` preference is saved; Reset All preserves a valid saved theme.
 
 ## Sync State
 
@@ -41,15 +42,17 @@ The sync engine persists state to `chrome.storage.local` after every cycle:
 | `bestStreak` | Streak display | Permanent |
 | `solvedDays` | Calendar computation | Permanent |
 | `lastAcceptedDate` | Streak calculation | Permanent |
+| Sync retry state | Cooldown across service-worker restarts | `browserApi.storage.local`, separate from `AppSettings` |
 
 This state persists across browser restarts and service worker terminations.
+Reset All clears the retry state so a fresh setup is not held by an old cooldown.
 
 ## API Throttling
 
 ### Codeforces API
 
 - The extension polls `user.status` every **60 seconds**.
-- If both submission-fetch tiers fail, the sync engine uses exponential backoff (30 seconds up to 16 minutes).
+- The sync engine uses exponential backoff (30 seconds up to 16 minutes) for Codeforces 403/429 or Cloudflare blocks, source extraction failures, and failed submission fetches.
 
 ### GitHub API
 

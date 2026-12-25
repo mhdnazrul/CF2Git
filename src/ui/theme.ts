@@ -20,11 +20,11 @@ function isTheme(value: unknown): value is Theme {
 async function loadThemePreference(): Promise<Theme> {
   const stored = await browserApi.storage.local.get(THEME_STORAGE_KEY);
   const value: unknown = stored[THEME_STORAGE_KEY];
-  if (value === undefined) return "light";
+  if (value === undefined) return "dark";
   if (isTheme(value)) return value;
 
-  console.warn("CF2Git: Invalid saved theme preference; using light theme.");
-  return "light";
+  console.warn("CF2Git: Invalid saved theme preference; using dark theme.");
+  return "dark";
 }
 
 async function saveThemePreference(theme: Theme): Promise<void> {
@@ -32,7 +32,7 @@ async function saveThemePreference(theme: Theme): Promise<void> {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("light");
+  const [theme, setThemeState] = useState<Theme>("dark");
 
   useEffect(() => {
     let isMounted = true;

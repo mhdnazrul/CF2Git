@@ -34,9 +34,13 @@ export async function runSyncWorker(
       return readyTab.id;
     },
     fetchTier1: async (cfTabId: number, apiUrl: string) => {
-      const result = await fetchCodeforcesSubmissionsTier1(cfTabId, apiUrl, tabs, scripting);
-      if (result !== null) retry.recordSuccess();
-      return result;
+      return fetchCodeforcesSubmissionsTier1(
+        cfTabId,
+        apiUrl,
+        tabs,
+        scripting,
+        (reason) => retry.recordFailure(reason),
+      );
     },
     extractSource: (sub: Submission) => fetchSourceCode(sub, tabs, scripting),
     uploadFile,

@@ -4,7 +4,7 @@ import { createStore } from "../storage";
 import { createRetryEngine } from "../sync";
 import { GithubHandler } from "../github";
 import type { GithubCredentialStore } from "../github";
-import type { SyncStorage } from "../sync";
+import type { RetryState, SyncStorage } from "../sync";
 import { getCfStats } from "../cfstats";
 import { startScheduler } from "./scheduler";
 import { runSyncWorker } from "./syncWorker";
@@ -33,8 +33,25 @@ const alarms = new ChromeAlarmsService();
 const tabs = new ChromeTabsService();
 const scripting = new ChromeScriptingService();
 
+const SYNC_RETRY_STATE_KEY = "cf2gitSyncRetryState";
 const retry = createRetryEngine();
-const storage: SyncStorage = { getSettings: store.getSettings, saveSettings: store.saveSettings };
+const storage: SyncStorage = {
+  getSettings: store.getSettings,
+  saveSettings: store.saveSettings,
+  getRetryState: async () => {
+    const stored = await browserApi.storage.local.get(SYNC_RETRY_STATE_KEY);
+    return stored[SYNC_RETRY_STATE_KEY];
+  },
+  saveRetryState: async (state: RetryState) => {
+    await browserApi.storage.local.set({
+      [SYNC_RETRY_STATE_KEY]: {
+        consecutiveFailures: state.consecutiveFailures,
+        lastFailureTime: state.lastFailureTime,
+        backoffUntil: state.backoffUntil,
+      },
+    });
+  },
+};
 
 startScheduler(alarms, () => {
   runSyncWorker(

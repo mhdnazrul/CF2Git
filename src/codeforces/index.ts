@@ -190,7 +190,8 @@ function parseRssFeed(xmlText: string): Submission[] | null {
 }
 
 export async function fetchRssFeed(
-  handle: string
+  handle: string,
+  onBlock?: (reason: string) => void,
 ): Promise<Submission[] | null> {
   const feedUrls = [
     `https://codeforces.com/rss/submissions/user/${encodeURIComponent(handle)}`,
@@ -217,6 +218,15 @@ export async function fetchRssFeed(
           continue;
         }
 
+        if (res.status === 403 || res.status === 429) {
+          const reason = `RSS Tier 2 HTTP ${res.status}`;
+          console.warn(
+            `CF2Git: [RSS Tier 2] ${reason}; activating cooldown.`,
+          );
+          onBlock?.(reason);
+          return null;
+        }
+
         if (!res.ok) {
           console.warn(
             `CF2Git: [RSS Tier 2] HTTP ${res.status} from ${feedUrl}`
@@ -225,6 +235,12 @@ export async function fetchRssFeed(
         }
 
         const contentType = (res.headers.get("content-type") || "").toLowerCase();
+        if (contentType.includes("text/html")) {
+          const reason = "RSS Tier 2 returned a Cloudflare HTML challenge";
+          console.warn(`CF2Git: [RSS Tier 2] ${reason}; activating cooldown.`);
+          onBlock?.(reason);
+          return null;
+        }
         if (!contentType.includes("xml") && !contentType.includes("atom")) {
           console.warn(
             `CF2Git: [RSS Tier 2] Unexpected Content-Type: ${contentType}`

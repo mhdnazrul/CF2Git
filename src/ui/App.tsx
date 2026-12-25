@@ -53,7 +53,7 @@ export default function AppUI() {
 
   if (isLoading) {
     return (
-      <div data-theme={theme} className="w-[350px] h-[500px] flex items-center justify-center bg-background text-foreground">
+      <div data-theme={theme} className="popup-container flex items-center justify-center bg-background text-foreground">
         <div className="flex flex-col items-center">
           <svg className="animate-spin h-8 w-8 text-primary mb-4" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -69,7 +69,7 @@ export default function AppUI() {
     return (
       <div
         data-theme={theme}
-        className="flex h-[500px] w-[350px] flex-col items-center justify-center bg-background p-6 text-center text-foreground"
+        className="popup-container flex flex-col items-center justify-center bg-background p-6 text-center text-foreground"
       >
         <p role="alert" className="mb-4 text-sm text-danger">
           {settingsLoadError}
@@ -87,7 +87,7 @@ export default function AppUI() {
 
   return (
     <ErrorBoundary>
-      <div data-theme={theme} className="w-[350px] h-[500px] overflow-hidden relative bg-background text-foreground">
+      <div data-theme={theme} className="popup-container overflow-hidden relative bg-background text-foreground">
         <div className="absolute inset-0 transition-opacity duration-200">
           {currentScreen === "welcome" && <WelcomeScreen onNext={() => navigateTo("github")} />}
           {currentScreen === "github" && <GithubAuthScreen onNext={() => navigateTo("codeforces")} onBack={handleBack} />}

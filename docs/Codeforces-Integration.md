@@ -69,8 +69,9 @@ When Tier 1 is unavailable, the extension falls back to the RSS feed and then th
 
 - Submission metadata (problem name, language, contest ID, submission ID).
 - **No source code** — feed metadata is followed by a separate temporary submission tab, where the extension polls for source code for up to 30 seconds.
+- At most five new source tabs are opened sequentially in one sync cycle; a failed extraction stops that cycle and activates backoff.
 
-Each feed request has a 15-second timeout. A 404 means that feed is unavailable; if both tiers fail, the sync backoff is activated. A valid feed with no accepted submissions is treated as a successful empty result.
+Each feed request has a 15-second timeout. A 404 means that feed is unavailable; if both tiers fail, the sync backoff is activated. HTTP 403/429 responses and Cloudflare HTML challenges activate cooldown immediately. A valid feed with no accepted submissions is treated as a successful empty result.
 
 ## Statistics Module
 

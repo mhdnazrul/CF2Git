@@ -185,10 +185,10 @@ The sync engine is the core orchestration layer that polls Codeforces, processes
 4. **Credential check** — if no GitHub token, repo, or CF handle is configured, the sync aborts.
 5. **Tab discovery** — queries completed `*://codeforces.com/*` tabs for an authenticated CF session.
 6. **Dual-tier fetch** — fetches submissions via Tier 1 (API) or Tier 2 (RSS/Atom fallback).
-7. **Source extraction** — for each new accepted submission, opens a temporary tab and polls the page for up to 30 seconds.
+7. **Source extraction** — opens temporary tabs for up to five new accepted submissions per cycle, polling each page for up to 30 seconds; the cycle stops on the first extraction failure.
 8. **File upload** — uploads source to GitHub via PUT `/repos/{owner}/{repo}/contents/{path}`.
 9. **Streak update** — computes and persists new streak values.
-10. **Rate limiting** — 2500ms delay between uploads; capped exponential backoff when both submission-fetch tiers fail.
+10. **Rate limiting** — 2500ms delay between uploads; capped exponential backoff on Codeforces blocks, source extraction failures, or fetch/sync failures.
 
 ### Dual-Tier Submission Fetching
 
@@ -198,12 +198,13 @@ Tier 1 (Official API)
   └── Uses tab's session cookies (bypasses Cloudflare)
   └── Calls user.status API for the latest 30 submissions
   └── On success → return submissions (including a valid empty result)
-  └── On unavailable/restricted tab or fetch failure → fall to Tier 2
+  └── On unavailable/restricted tab or ordinary fetch failure → fall to Tier 2
+  └── On HTTP 403/429 or Cloudflare challenge → activate backoff and skip Tier 2
 
 Tier 2 (RSS Feed)
   └── Tries /rss/submissions/user/{handle}, then /atom/user/{handle}/submissions
   └── Returns metadata (contest ID, problem index, verdict, language)
-  └── HTTP 404 means the feed is unavailable; both tiers failing activates backoff
+  └── HTTP 403/429 or Cloudflare challenge activates backoff; both tiers failing also activates backoff
 ```
 
 Source extraction is a separate step: a temporary submission tab is opened even when the RSS tier supplied the submission metadata.
@@ -216,6 +217,7 @@ Source extraction is a separate step: a temporary submission tab is opened even 
 | Backoff base | 30 seconds |
 | Backoff cap | 16 minutes |
 | Backoff multiplier | 2x per failure (30s, 60s, 120s, ...) |
+| New source tabs per cycle | At most 5, opened sequentially |
 
 ---
 

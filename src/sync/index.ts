@@ -26,6 +26,7 @@ export interface RetryConfig {
 
 export interface RetryEngine {
   readonly state: RetryState;
+  restoreState(persisted: unknown): void;
   isInBackoff(): boolean;
   recordFailure(reason: string): number;
   recordSuccess(): void;
@@ -48,6 +49,8 @@ export interface SyncServices {
 export interface SyncStorage {
   getSettings(): Promise<AppSettings>;
   saveSettings(partial: Partial<AppSettings>): Promise<void>;
+  getRetryState(): Promise<unknown>;
+  saveRetryState(state: RetryState): Promise<void>;
 }
 
 const DEFAULTS: RetryConfig = {
@@ -55,6 +58,8 @@ const DEFAULTS: RetryConfig = {
   backoffBaseMs: 30_000,
   backoffCapMs: 960_000,
 };
+
+const MAX_SOURCE_EXTRACTIONS_PER_CYCLE = 5;
 
 let isSyncing = false;
 
@@ -70,6 +75,58 @@ export function createRetryEngine(config?: Partial<RetryConfig>): RetryEngine {
   return {
     get state() {
       return state;
+    },
+
+    restoreState(persisted: unknown): void {
+      const resetState = () => {
+        state.consecutiveFailures = 0;
+        state.lastFailureTime = 0;
+        state.lastFailureReason = "";
+        state.backoffUntil = 0;
+      };
+      if (persisted == null) {
+        resetState();
+        return;
+      }
+      if (typeof persisted !== "object" || Array.isArray(persisted)) {
+        console.warn("CF2Git: Ignoring invalid persisted sync retry state.");
+        return;
+      }
+
+      const saved = persisted as Record<string, unknown>;
+      const consecutiveFailures = saved.consecutiveFailures;
+      const lastFailureTime = saved.lastFailureTime;
+      const backoffUntil = saved.backoffUntil;
+      if (
+        typeof consecutiveFailures !== "number" ||
+        !Number.isInteger(consecutiveFailures) ||
+        typeof lastFailureTime !== "number" ||
+        !Number.isFinite(lastFailureTime) ||
+        lastFailureTime < 0 ||
+        typeof backoffUntil !== "number" ||
+        !Number.isFinite(backoffUntil) ||
+        backoffUntil < 0
+      ) {
+        console.warn("CF2Git: Ignoring invalid persisted sync retry state.");
+        return;
+      }
+
+      const failures = Math.max(
+        0,
+        Math.min(cfg.maxConsecutiveFailures, consecutiveFailures),
+      );
+      if (failures === 0) {
+        resetState();
+        return;
+      }
+
+      state.consecutiveFailures = failures;
+      state.lastFailureTime = lastFailureTime;
+      state.lastFailureReason = "Previous sync failure";
+      state.backoffUntil = Math.min(
+        backoffUntil,
+        Date.now() + cfg.backoffCapMs,
+      );
     },
 
     isInBackoff(): boolean {
@@ -181,6 +238,7 @@ async function fetchSubmissionsDualTier(
     console.log("CF2Git: [Dual Tier] Attempting Tier 1 (Official API)…");
     const tier1Result = await services.fetchTier1(cfTabId, apiUrl);
     if (tier1Result !== null) return tier1Result;
+    if (retry.isInBackoff()) return null;
   } else {
     console.log(
       "CF2Git: [Dual Tier] No CF tab open. Skipping Tier 1, attempting Tier 2 (RSS).…",
@@ -188,11 +246,11 @@ async function fetchSubmissionsDualTier(
   }
 
   console.log("CF2Git: [Dual Tier] Attempting Tier 2 (RSS Feed)…");
-  const tier2Result = await fetchRssFeed(handle);
-  if (tier2Result !== null) {
-    retry.recordSuccess();
-    return tier2Result;
-  }
+  const tier2Result = await fetchRssFeed(handle, (reason) =>
+    retry.recordFailure(reason),
+  );
+  if (tier2Result !== null) return tier2Result;
+  if (retry.isInBackoff()) return null;
 
   console.warn(
     "CF2Git: [Dual Tier] Both Tier 1 (API) and Tier 2 (RSS) failed. " +
@@ -208,7 +266,8 @@ async function processSubmissions(
   settings: AppSettings,
   services: SyncServices,
   storage: SyncStorage,
-): Promise<void> {
+): Promise<boolean> {
+  let sourceExtractions = 0;
   for (const sub of [...acceptedSubmissions].reverse()) {
     const submissionId = sub.id.toString();
 
@@ -226,6 +285,9 @@ async function processSubmissions(
       continue;
     }
 
+    if (sourceExtractions >= MAX_SOURCE_EXTRACTIONS_PER_CYCLE) break;
+    sourceExtractions++;
+
     const problemId = getProblemId(sub);
     const problemName = sub.problem.name;
     const language = sub.programmingLanguage;
@@ -236,10 +298,10 @@ async function processSubmissions(
 
     const code = await services.extractSource(sub);
     if (!code) {
-      console.error(
-        `CF2Git: Source extraction failed for ${submissionId}. Will retry next cycle.`,
+      console.warn(
+        `CF2Git: Source extraction failed for ${submissionId}; stopping this cycle.`,
       );
-      continue;
+      return true;
     }
 
     const path = generateFilePath(
@@ -299,6 +361,7 @@ async function processSubmissions(
 
     await new Promise((r) => setTimeout(r, 2500));
   }
+  return false;
 }
 
 export async function runSync(
@@ -311,20 +374,28 @@ export async function runSync(
     return;
   }
 
-  if (retry.isInBackoff()) {
-    const waitSec = Math.round(
-      (retry.state.backoffUntil - Date.now()) / 1000,
-    );
-    console.log(
-      `CF2Git: [Backoff] In cooldown — ${waitSec}s remaining ` +
-        `(last failure: "${retry.state.lastFailureReason}"). Skipping this tick.`,
-    );
-    return;
-  }
-
   isSyncing = true;
 
   try {
+    try {
+      retry.restoreState(await storage.getRetryState());
+    } catch (error: unknown) {
+      console.error(
+        "CF2Git: Failed to restore sync retry state; using in-memory state.",
+        error,
+      );
+    }
+    if (retry.isInBackoff()) {
+      const waitSec = Math.round(
+        (retry.state.backoffUntil - Date.now()) / 1000,
+      );
+      console.log(
+        `CF2Git: [Backoff] In cooldown — ${waitSec}s remaining ` +
+          `(last failure: "${retry.state.lastFailureReason}"). Skipping this tick.`,
+      );
+      return;
+    }
+
     const settings = await storage.getSettings();
     const now = new Date();
     const todayStr = toLocalDateString(now);
@@ -372,16 +443,33 @@ export async function runSync(
 
     if (acceptedSubmissions.length === 0) {
       console.log("CF2Git: No accepted submissions in latest batch.");
+      retry.recordSuccess();
       return;
     }
 
     const synced = new Set(settings.syncedSubmissions || []);
-    await processSubmissions(acceptedSubmissions, synced, settings, services, storage);
+    const sourceExtractionFailed = await processSubmissions(
+      acceptedSubmissions,
+      synced,
+      settings,
+      services,
+      storage,
+    );
+    if (sourceExtractionFailed) {
+      retry.recordFailure("Codeforces source extraction failed");
+    } else {
+      retry.recordSuccess();
+    }
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error("CF2Git: Unexpected error in sync loop:", msg);
     retry.recordFailure(`Unexpected error: ${msg}`);
   } finally {
+    try {
+      await storage.saveRetryState(retry.state);
+    } catch (error: unknown) {
+      console.error("CF2Git: Failed to persist sync retry state.", error);
+    }
     isSyncing = false;
   }
 }

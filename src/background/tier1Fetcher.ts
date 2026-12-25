@@ -21,6 +21,7 @@ export async function fetchCodeforcesSubmissionsTier1(
   apiUrl: string,
   tabs: TabsService,
   scripting: ScriptingService,
+  onBlock?: (reason: string) => void,
 ): Promise<Submission[] | null> {
   const maxAttempts = 2;
   let lastError = "unknown";
@@ -95,13 +96,22 @@ export async function fetchCodeforcesSubmissionsTier1(
       if (raw.isHtml) {
         lastError = `Cloudflare HTML challenge (HTTP ${raw.status})`;
         console.warn(
-          `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}. Failing over to Tier 2.`,
+          `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}; activating cooldown.`,
         );
+        onBlock?.(lastError);
         return null;
       }
 
       if (!raw.ok) {
-        if (raw.status === 429 || raw.status === 503 || raw.status === 502) {
+        if (raw.status === 403 || raw.status === 429) {
+          lastError = `HTTP ${raw.status}`;
+          console.warn(
+            `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}; activating cooldown.`,
+          );
+          onBlock?.(`Tier 1 ${lastError}`);
+          return null;
+        }
+        if (raw.status === 503 || raw.status === 502) {
           console.warn(
             `CF2Git: [API Tier 1] Attempt ${attempt} — HTTP ${raw.status}. Fail-fast to Tier 2.`,
           );
