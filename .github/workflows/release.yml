@@ -1,7 +1,8 @@
 # Release pipeline for CF2Git
 #
 # Builds, packages, and publishes the extension for Chrome, Edge, and Firefox
-# whenever a stable semver tag v<major>.<minor>.<patch> is pushed.
+# whenever a semver tag v<major>.<minor>.<patch> (optionally with a pre-release
+# suffix) is pushed.
 #
 # Triggers
 # ─────────
@@ -11,9 +12,9 @@
 #                              from triggering the workflow at all.
 #
 #   Validation step below    — regex-level guard: enforces strict semver before
-#                              any build work. Rejects pre-release suffixes
-#                              (v1.0.0-beta), non-numeric components (v1a.0.0),
-#                              and extra segments (v1.0.0.0).
+#                              any build work. Allows optional pre-release
+#                              identifiers and rejects non-numeric components
+#                              (v1a.0.0) and extra segments (v1.0.0.0).
 #
 #   The two-layer design is required because GitHub Actions glob syntax cannot
 #   express "one or more digits only" for each version component. The glob
@@ -57,14 +58,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate strict semver tag
+      - name: Validate semver tag
         run: |
           node -e "
             const tag = process.env.GITHUB_REF_NAME;
-            if (!/^v\d+\.\d+\.\d+$/.test(tag)) {
-              console.error('FAIL: tag \"' + tag + '\" is not a stable semver tag (vX.Y.Z)');
-              console.error('      Pre-release suffixes, non-numeric components,');
-              console.error('      and extra segments are not allowed.');
+            if (!/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(tag)) {
+              console.error('FAIL: tag \"' + tag + '\" is not a valid semver tag (vX.Y.Z[-pre-release])');
+              console.error('      Use numeric major/minor/patch components and optional');
+              console.error('      dot-separated alphanumeric or hyphenated pre-release identifiers.');
               process.exit(1);
             }
             const ver = tag.slice(1);
@@ -199,10 +200,15 @@ jobs:
 
       - name: Create GitHub Release
         run: |
+          RELEASE_ARGS=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            RELEASE_ARGS+=(--prerelease)
+          fi
           gh release create "${{ github.ref_name }}" \
             "CF2Git-Chrome-${{ env.VERSION }}.zip" \
             "CF2Git-Edge-${{ env.VERSION }}.zip" \
             "CF2Git-Firefox-${{ env.VERSION }}.zip" \
+            "${RELEASE_ARGS[@]}" \
             --notes-file release-body.md \
             --title "CF2Git ${{ github.ref_name }}"
         env:
