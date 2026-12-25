@@ -41,6 +41,6 @@ When updating UI, regenerate screenshots to keep the documentation current:
 
 1. Load the extension in Chrome.
 2. Navigate through each screen.
-3. Capture screenshots at the popup's native size (350x580px, capped to the available viewport height).
+3. Capture screenshots at the popup's native size (350x580px).
 4. Save to `public/UI/` with descriptive filenames.
 5. Update this document.

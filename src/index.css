@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap");
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
@@ -91,16 +90,14 @@ body {
 
 #root {
   width: 350px;
-  height: min(580px, 100vh);
-  max-height: 100vh;
+  height: 580px;
   background: var(--background);
   overflow: hidden;
 }
 
 .popup-container {
   width: 350px;
-  height: min(580px, 100vh);
-  max-height: 100vh;
+  height: 580px;
 }
 
 .streak-card {
