@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import { browserApi } from "../../platform/browser";
 import Button from "../components/Button";
 import Input from "../components/Input";
@@ -30,8 +30,18 @@ export default function RepositorySetupScreen({ onNext, onBack }: Props) {
   const [validating, setValidating] = useState(false);
   const [validated, setValidated] = useState<"valid" | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const validationRequestRef = useRef(0);
+
+  useEffect(
+    () => () => {
+      validationRequestRef.current += 1;
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    },
+    [],
+  );
 
   const handleUrlChange = useCallback((value: string) => {
+    const validationRequest = ++validationRequestRef.current;
     setUrl(value);
     setUrlError("");
     setValidated(null);
@@ -54,21 +64,28 @@ export default function RepositorySetupScreen({ onNext, onBack }: Props) {
     }
 
     debounceRef.current = setTimeout(async () => {
+      debounceRef.current = undefined;
+      if (validationRequest !== validationRequestRef.current) return;
       setValidating(true);
       try {
         const response = await browserApi.runtime.sendMessage({
           type: "VALIDATE_REPO",
           repo: `${parsed.owner}/${parsed.repo}`,
         });
+        if (validationRequest !== validationRequestRef.current) return;
         if (response?.valid) {
           setValidated("valid");
         } else {
           setUrlError(response?.error || "Repository validation failed");
         }
       } catch {
-        setUrlError("Failed to validate repository");
+        if (validationRequest === validationRequestRef.current) {
+          setUrlError("Failed to validate repository");
+        }
       } finally {
-        setValidating(false);
+        if (validationRequest === validationRequestRef.current) {
+          setValidating(false);
+        }
       }
     }, 500);
   }, []);

@@ -16,7 +16,6 @@ export interface CfStats {
   maxRating: number | null;
   currentRank: string | null;
   maxRank: string | null;
-  lastUpdated: number;
 }
 
 const CACHE_KEY = "cfStatsCache";
@@ -221,7 +220,6 @@ async function fetchAndCompute(handle: string): Promise<CfStats> {
     maxRating: userInfo.maxRating ?? null,
     currentRank: userInfo.rank ?? null,
     maxRank: userInfo.maxRank ?? null,
-    lastUpdated: Date.now(),
   };
 }
 
@@ -242,13 +240,13 @@ export async function getCfStats(handle: string): Promise<CfStats> {
   } catch (err) {
     if (entry) {
       console.warn(
-        "CodeforcesSync: CF API fetch failed, serving stale cache",
+        "CF2Git: CF API fetch failed, serving stale cache",
         err instanceof Error ? err.message : err
       );
       return entry.stats;
     }
     console.warn(
-      "CodeforcesSync: CF API fetch failed with no cached data available",
+      "CF2Git: CF API fetch failed with no cached data available",
       err instanceof Error ? err.message : err
     );
     throw err;

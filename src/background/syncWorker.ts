@@ -22,15 +22,16 @@ export async function runSyncWorker(
   const services = {
     findCodeforcesTab: async () => {
       const codeforcesTabs = await tabs.query({ url: "*://*.codeforces.com/*" });
-      const cfTabId = codeforcesTabs.length > 0 && codeforcesTabs[0].id ? codeforcesTabs[0].id : null;
-      if (cfTabId !== null) {
-        const readyTab = codeforcesTabs.find((t) => t.status === "complete") ?? codeforcesTabs[0];
-        console.log(
-          `CodeforcesSync: Using CF tab #${readyTab.id} ` +
-            `(url: ${readyTab.url?.slice(0, 60)}…) for API fetch.`,
-        );
-      }
-      return cfTabId;
+      const readyTab = codeforcesTabs.find(
+        (candidate) => candidate.status === "complete" && candidate.id != null,
+      );
+      if (!readyTab || readyTab.id == null) return null;
+
+      console.log(
+        `CF2Git: Using CF tab #${readyTab.id} ` +
+          `(url: ${readyTab.url?.slice(0, 60)}…) for API fetch.`,
+      );
+      return readyTab.id;
     },
     fetchTier1: async (cfTabId: number, apiUrl: string) => {
       const result = await fetchCodeforcesSubmissionsTier1(cfTabId, apiUrl, tabs, scripting);

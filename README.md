@@ -40,7 +40,7 @@
 
 ## Overview
 
-**CF2Git** is a browser extension for competitive programmers. It bridges Codeforces solving activity with GitHub by detecting accepted submissions and pushing their source code to a repository of your choice. The source repository URL and folder retain the legacy `CodeforcesSync` name; release ZIPs use the CF2Git brand.
+**CF2Git** is a browser extension for competitive programmers. It bridges Codeforces solving activity with GitHub by detecting accepted submissions and pushing their source code to a repository of your choice. The GitHub repository keeps its existing slug for compatibility; the extension and release ZIPs use the CF2Git brand.
 
 The extension runs entirely in the background — no manual copying, no manual committing. Solve a problem, and it appears on GitHub.
 
@@ -92,8 +92,8 @@ The extension runs entirely in the background — no manual copying, no manual c
 
 ```bash
 # Clone the repository
-git clone https://github.com/mhdnazrul/CodeforcesSync.git
-cd CodeforcesSync
+git clone https://github.com/mhdnazrul/CodeforcesSync.git CF2Git
+cd CF2Git
 
 # Install dependencies
 npm install
@@ -122,7 +122,7 @@ The extension uses GitHub OAuth to authenticate. You need to register an OAuth A
 
 1. Go to **GitHub Settings → Developer settings → OAuth Apps → New OAuth App**.
 2. Set **Application name** to `CF2Git`.
-3. Set **Homepage URL** to `https://github.com/<your-username>/CodeforcesSync`.
+3. Set **Homepage URL** to `https://github.com/mhdnazrul/CodeforcesSync` (or your fork's repository page).
 4. Set **Authorization callback URL** to `https://<your-vercel-deployment>.vercel.app/api/oauth/callback`.
 5. Generate a **Client Secret** and note the **Client ID**.
 6. Configure `OAUTH_CALLBACK_URL` on Vercel to exactly match the callback URL above. Also set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` there.
@@ -222,7 +222,7 @@ See [Architecture](docs/Architecture.md) for detailed documentation.
 ## Project Structure
 
 ```
-CodeforcesSync/
+CF2Git/
 ├── api/oauth/           # Vercel serverless functions for OAuth broker
 ├── docs/                # Documentation
 │   ├── Architecture.md

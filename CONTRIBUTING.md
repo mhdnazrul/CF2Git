@@ -1,6 +1,6 @@
-# Contributing to CodeforcesSync
+# Contributing to CF2Git
 
-Thank you for investing your time in contributing to CodeforcesSync. This document provides guidelines and expectations for contributions.
+Thank you for investing your time in contributing to CF2Git. This document provides guidelines and expectations for contributions.
 
 ## Code of Conduct
 
@@ -26,8 +26,8 @@ Read the [Engineering Constitution](docs/ENGINEERING_CONSTITUTION.md) before sta
 ### Setup
 
 ```bash
-git clone https://github.com/mhdnazrul/CodeforcesSync.git
-cd CodeforcesSync
+git clone https://github.com/mhdnazrul/CodeforcesSync.git CF2Git
+cd CF2Git
 npm install
 npm run build           # Chrome / Edge
 npm run build:firefox   # Firefox

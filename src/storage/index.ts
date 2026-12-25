@@ -28,7 +28,7 @@ export const defaultSettings: AppSettings = {
   solvedDays: [],
 };
 
-export const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 1;
 
 const THEME_STORAGE_KEY = "cf2gitTheme";
 
@@ -53,8 +53,8 @@ export function createStore(storage: StorageService) {
     } catch (e: unknown) {
       const msg =
         e instanceof Error
-          ? `CodeforcesSync: Storage read error: ${e.message}`
-          : "CodeforcesSync: Storage read error: Unknown error";
+          ? `CF2Git: Storage read error: ${e.message}`
+          : "CF2Git: Storage read error: Unknown error";
       console.error(msg);
       throw new Error(msg);
     }
@@ -65,7 +65,7 @@ export function createStore(storage: StorageService) {
   ): Promise<void> {
     if (!settings || typeof settings !== "object") {
       throw new Error(
-        "CodeforcesSync: saveSettings received invalid settings object",
+        "CF2Git: saveSettings received invalid settings object",
       );
     }
 
@@ -77,8 +77,8 @@ export function createStore(storage: StorageService) {
     } catch (e: unknown) {
       const msg =
         e instanceof Error
-          ? `CodeforcesSync: Storage write error: ${e.message}`
-          : "CodeforcesSync: Storage write error: Unknown error";
+          ? `CF2Git: Storage write error: ${e.message}`
+          : "CF2Git: Storage write error: Unknown error";
       console.error(msg, settings);
       throw new Error(msg);
     }
@@ -94,8 +94,8 @@ export function createStore(storage: StorageService) {
     } catch (e: unknown) {
       const msg =
         e instanceof Error
-          ? `CodeforcesSync: Storage clear error: ${e.message}`
-          : "CodeforcesSync: Storage clear error: Unknown error";
+          ? `CF2Git: Storage clear error: ${e.message}`
+          : "CF2Git: Storage clear error: Unknown error";
       console.error(msg);
       throw new Error(msg);
     }

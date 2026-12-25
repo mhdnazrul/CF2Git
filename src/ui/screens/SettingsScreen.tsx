@@ -16,6 +16,8 @@ export default function SettingsScreen({ onTabChange }: { onTabChange: (tab: "da
   const [urlError, setUrlError] = useState("");
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState("");
 
   const handleSave = async () => {
     setSaveStatus("");
@@ -37,9 +39,17 @@ export default function SettingsScreen({ onTabChange }: { onTabChange: (tab: "da
   };
 
   const handleReset = async () => {
-    await resetAll();
-    setShowResetConfirm(false);
-    onTabChange("welcome");
+    setResetting(true);
+    setResetError("");
+    try {
+      await resetAll();
+      setShowResetConfirm(false);
+      onTabChange("welcome");
+    } catch (err: unknown) {
+      setResetError(safeErrorString(err));
+    } finally {
+      setResetting(false);
+    }
   };
 
   return (
@@ -164,7 +174,7 @@ export default function SettingsScreen({ onTabChange }: { onTabChange: (tab: "da
           <Button
             variant="danger"
             size="full"
-            onClick={() => setShowResetConfirm(true)}
+            onClick={() => { setResetError(""); setShowResetConfirm(true); }}
             leftIcon={
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -199,12 +209,23 @@ export default function SettingsScreen({ onTabChange }: { onTabChange: (tab: "da
             <p className="text-center text-[12px] leading-relaxed text-muted">
               This will clear your saved settings and sign you out. This action cannot be undone.
             </p>
+            {resetError && (
+              <p role="alert" className="mt-3 text-center text-[11px] text-danger">
+                {resetError}
+              </p>
+            )}
             <div className="mt-4 flex gap-2">
-              <Button variant="ghost" size="half" className="border border-border" onClick={() => setShowResetConfirm(false)}>
+              <Button
+                variant="ghost"
+                size="half"
+                className="border border-border"
+                onClick={() => { setResetError(""); setShowResetConfirm(false); }}
+                disabled={resetting}
+              >
                 Cancel
               </Button>
-              <Button variant="danger" size="half" onClick={handleReset}>
-                Reset All
+              <Button variant="danger" size="half" onClick={handleReset} isLoading={resetting}>
+                {resetting ? "Resetting..." : "Reset All"}
               </Button>
             </div>
           </div>

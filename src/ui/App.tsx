@@ -6,6 +6,7 @@ import CodeforcesAuthScreen from "./screens/CodeforcesAuthScreen";
 import RepositorySetupScreen from "./screens/RepositorySetupScreen";
 import DashboardScreen from "./screens/DashboardScreen";
 import SettingsScreen from "./screens/SettingsScreen";
+import Button from "./components/Button";
 import { useApi } from "./contexts/ApiContext";
 import { useTheme } from "./theme";
 import type { AppSettings } from "../storage";
@@ -31,7 +32,7 @@ function deriveScreen(settings: AppSettings | null, isLoading: boolean, manual: 
 }
 
 export default function AppUI() {
-  const { settings, isLoading } = useApi();
+  const { settings, isLoading, settingsLoadError, reloadSettings } = useApi();
   const { theme } = useTheme();
   const [manualScreen, setManualScreen] = useState<ScreenState | null>(null);
 
@@ -60,6 +61,26 @@ export default function AppUI() {
           </svg>
           <span className="font-mono text-sm text-muted">Loading...</span>
         </div>
+      </div>
+    );
+  }
+
+  if (settingsLoadError) {
+    return (
+      <div
+        data-theme={theme}
+        className="flex h-[500px] w-[350px] flex-col items-center justify-center bg-background p-6 text-center text-foreground"
+      >
+        <p role="alert" className="mb-4 text-sm text-danger">
+          {settingsLoadError}
+        </p>
+        <Button
+          variant="primary"
+          onClick={() => { void reloadSettings(); }}
+          isLoading={isLoading}
+        >
+          Retry
+        </Button>
       </div>
     );
   }

@@ -42,7 +42,7 @@ interface RuntimeService {
 }
 
 interface AlarmsService {
-  create(name: string, alarmInfo: { periodInMinutes: number }): void;
+  create(name: string, alarmInfo: { periodInMinutes: number }): Promise<void>;
   get(name: string): Promise<Alarm | undefined>;
   onAlarm: {
     addListener(callback: (alarm: Alarm) => void): void;

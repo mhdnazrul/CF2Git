@@ -15,7 +15,7 @@ export async function fetchCodeforcesSubmissionsTier1(
     const attemptDelay = attempt > 1 ? 4000 : 0;
     if (attemptDelay > 0) {
       console.log(
-        `CodeforcesSync: [API Tier 1] Retry ${attempt}/${maxAttempts} — waiting ${attemptDelay / 1000}s…`,
+        `CF2Git: [API Tier 1] Retry ${attempt}/${maxAttempts} — waiting ${attemptDelay / 1000}s…`,
       );
       await new Promise((r) => setTimeout(r, attemptDelay));
     }
@@ -31,7 +31,7 @@ export async function fetchCodeforcesSubmissionsTier1(
       if (!tabStillExists) {
         lastError = "CF tab closed during retry";
         console.warn(
-          `CodeforcesSync: [API Tier 1] ${lastError}. Failing over to Tier 2.`,
+          `CF2Git: [API Tier 1] ${lastError}. Failing over to Tier 2.`,
         );
         return null;
       }
@@ -47,7 +47,7 @@ export async function fetchCodeforcesSubmissionsTier1(
       if (!raw) {
         lastError = "Script injection returned no result";
         console.error(
-          `CodeforcesSync: [API Tier 1] Attempt ${attempt} — ${lastError}`,
+          `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
         );
         continue;
       }
@@ -55,7 +55,7 @@ export async function fetchCodeforcesSubmissionsTier1(
       if (raw.error && !raw.ok) {
         lastError = `Network error: ${raw.error}`;
         console.error(
-          `CodeforcesSync: [API Tier 1] Attempt ${attempt} — ${lastError}`,
+          `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
         );
         continue;
       }
@@ -63,7 +63,7 @@ export async function fetchCodeforcesSubmissionsTier1(
       if (raw.isHtml) {
         lastError = `Cloudflare HTML challenge (HTTP ${raw.status})`;
         console.warn(
-          `CodeforcesSync: [API Tier 1] Attempt ${attempt} — ${lastError}. Failing over to Tier 2.`,
+          `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}. Failing over to Tier 2.`,
         );
         return null;
       }
@@ -71,13 +71,13 @@ export async function fetchCodeforcesSubmissionsTier1(
       if (!raw.ok) {
         if (raw.status === 429 || raw.status === 503 || raw.status === 502) {
           console.warn(
-            `CodeforcesSync: [API Tier 1] Attempt ${attempt} — HTTP ${raw.status}. Fail-fast to Tier 2.`,
+            `CF2Git: [API Tier 1] Attempt ${attempt} — HTTP ${raw.status}. Fail-fast to Tier 2.`,
           );
           return null;
         }
         lastError = `HTTP ${raw.status}`;
         console.error(
-          `CodeforcesSync: [API Tier 1] Attempt ${attempt} — ${lastError}`,
+          `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
         );
         continue;
       }
@@ -87,7 +87,7 @@ export async function fetchCodeforcesSubmissionsTier1(
       if (data === null || typeof data !== "object" || Array.isArray(data)) {
         lastError = "Response body is not a plain object";
         console.error(
-          `CodeforcesSync: [API Tier 1] Attempt ${attempt} — ${lastError}`,
+          `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
           data,
         );
         continue;
@@ -102,7 +102,7 @@ export async function fetchCodeforcesSubmissionsTier1(
             : "none";
         lastError = `CF API status="${cfResponse["status"]}" comment="${comment}"`;
         console.error(
-          `CodeforcesSync: [API Tier 1] Attempt ${attempt} — ${lastError}`,
+          `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
         );
         continue;
       }
@@ -110,7 +110,7 @@ export async function fetchCodeforcesSubmissionsTier1(
       if (!Array.isArray(cfResponse["result"])) {
         lastError = "CF API result field is not an array";
         console.error(
-          `CodeforcesSync: [API Tier 1] Attempt ${attempt} — ${lastError}`,
+          `CF2Git: [API Tier 1] Attempt ${attempt} — ${lastError}`,
           data,
         );
         continue;
@@ -118,20 +118,20 @@ export async function fetchCodeforcesSubmissionsTier1(
 
       const resultArray = cfResponse["result"] as Submission[];
       console.log(
-        `CodeforcesSync: [API Tier 1] Attempt ${attempt} — SUCCESS. ` +
+        `CF2Git: [API Tier 1] Attempt ${attempt} — SUCCESS. ` +
           `Received ${resultArray.length} submission(s).`,
       );
       return resultArray;
     } catch (e: unknown) {
       lastError = e instanceof Error ? e.message : String(e);
       console.error(
-        `CodeforcesSync: [API Tier 1] Attempt ${attempt} — Unexpected exception: ${lastError}`,
+        `CF2Git: [API Tier 1] Attempt ${attempt} — Unexpected exception: ${lastError}`,
       );
     }
   }
 
   console.warn(
-    `CodeforcesSync: [API Tier 1] All ${maxAttempts} attempts failed. ` +
+    `CF2Git: [API Tier 1] All ${maxAttempts} attempts failed. ` +
       `Last error: "${lastError}". Attempting Tier 2 (RSS).`,
   );
   return null;

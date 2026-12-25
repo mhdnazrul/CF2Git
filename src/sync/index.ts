@@ -91,7 +91,7 @@ export function createRetryEngine(config?: Partial<RetryConfig>): RetryEngine {
       state.backoffUntil = Date.now() + delayMs;
 
       console.warn(
-        `CodeforcesSync: [Backoff] Failure #${state.consecutiveFailures} — ` +
+        `CF2Git: [Backoff] Failure #${state.consecutiveFailures} — ` +
           `reason: "${reason}". ` +
           `Next retry allowed in ${Math.round(delayMs / 1000)}s ` +
           `(at ${new Date(state.backoffUntil).toLocaleTimeString()}).`,
@@ -102,7 +102,7 @@ export function createRetryEngine(config?: Partial<RetryConfig>): RetryEngine {
     recordSuccess(): void {
       if (state.consecutiveFailures > 0) {
         console.log(
-          `CodeforcesSync: [Backoff] API recovered after ${state.consecutiveFailures} failure(s). Resetting backoff.`,
+          `CF2Git: [Backoff] API recovered after ${state.consecutiveFailures} failure(s). Resetting backoff.`,
         );
       }
       state.consecutiveFailures = 0;
@@ -128,7 +128,7 @@ async function checkStreakBreak(
 
   if (lastAccepted !== todayStr && lastAccepted !== yesterdayStr) {
     if (settings.currentStreak !== 0) {
-      console.log("CodeforcesSync: Streak broken — resetting to 0");
+      console.log("CF2Git: Streak broken — resetting to 0");
       await saveSettings({ currentStreak: 0 });
       notify("SYNC_SUCCESS");
     }
@@ -150,9 +150,9 @@ async function updateStreak(storage: SyncStorage): Promise<void> {
       lastAcceptedDate: result.newLastAcceptedDate,
       solvedDays: result.updatedSolvedDays,
     });
-    console.log(`CodeforcesSync: Streak updated → ${result.newStreak} (best: ${result.newBestStreak})`);
+    console.log(`CF2Git: Streak updated → ${result.newStreak} (best: ${result.newBestStreak})`);
   } catch (e) {
-    console.error("CodeforcesSync: Streak update error", e);
+    console.error("CF2Git: Streak update error", e);
   }
 }
 
@@ -164,16 +164,16 @@ async function fetchSubmissionsDualTier(
   retry: RetryEngine,
 ): Promise<Submission[] | null> {
   if (cfTabId !== null) {
-    console.log("CodeforcesSync: [Dual Tier] Attempting Tier 1 (Official API)…");
+    console.log("CF2Git: [Dual Tier] Attempting Tier 1 (Official API)…");
     const tier1Result = await services.fetchTier1(cfTabId, apiUrl);
     if (tier1Result !== null) return tier1Result;
   } else {
     console.log(
-      "CodeforcesSync: [Dual Tier] No CF tab open. Skipping Tier 1, attempting Tier 2 (RSS).…",
+      "CF2Git: [Dual Tier] No CF tab open. Skipping Tier 1, attempting Tier 2 (RSS).…",
     );
   }
 
-  console.log("CodeforcesSync: [Dual Tier] Attempting Tier 2 (RSS Feed)…");
+  console.log("CF2Git: [Dual Tier] Attempting Tier 2 (RSS Feed)…");
   const tier2Result = await fetchRssFeed(handle);
   if (tier2Result !== null) {
     retry.recordSuccess();
@@ -181,7 +181,7 @@ async function fetchSubmissionsDualTier(
   }
 
   console.error(
-    "CodeforcesSync: [Dual Tier] Both Tier 1 (API) and Tier 2 (RSS) failed. " +
+    "CF2Git: [Dual Tier] Both Tier 1 (API) and Tier 2 (RSS) failed. " +
       "Activating exponential backoff.",
   );
   retry.recordFailure("Dual-tier fetch: both API and RSS failed");
@@ -206,7 +206,7 @@ async function processSubmissions(
       !sub.programmingLanguage
     ) {
       console.error(
-        `CodeforcesSync: Submission ${submissionId} has malformed problem data — skipping.`,
+        `CF2Git: Submission ${submissionId} has malformed problem data — skipping.`,
         sub,
       );
       continue;
@@ -217,13 +217,13 @@ async function processSubmissions(
     const language = sub.programmingLanguage;
 
     console.log(
-      `CodeforcesSync: Processing new submission ${submissionId} — ${problemId} (${language})`,
+      `CF2Git: Processing new submission ${submissionId} — ${problemId} (${language})`,
     );
 
     const code = await services.extractSource(sub);
     if (!code) {
       console.error(
-        `CodeforcesSync: Source extraction failed for ${submissionId}. Will retry next cycle.`,
+        `CF2Git: Source extraction failed for ${submissionId}. Will retry next cycle.`,
       );
       continue;
     }
@@ -244,7 +244,7 @@ async function processSubmissions(
     const repoName = ghRepo.includes("/") ? ghRepo.split("/")[1] : ghRepo;
 
     console.log(
-      `CodeforcesSync: Uploading ${path} → ${repoOwner}/${repoName}`,
+      `CF2Git: Uploading ${path} → ${repoOwner}/${repoName}`,
     );
 
     const success = await services.uploadFile(
@@ -256,14 +256,14 @@ async function processSubmissions(
     );
 
     if (success) {
-      console.log(`CodeforcesSync: ✅ Synced ${submissionId} to GitHub`);
+      console.log(`CF2Git: ✅ Synced ${submissionId} to GitHub`);
       try {
         await storage.saveSettings({
           syncedSubmissions: [...synced, submissionId],
         });
       } catch (error: unknown) {
         console.error(
-          `CodeforcesSync: Upload succeeded for ${submissionId}, but its sync state could not be saved.`,
+          `CF2Git: Upload succeeded for ${submissionId}, but its sync state could not be saved.`,
           error,
         );
         throw error;
@@ -273,7 +273,7 @@ async function processSubmissions(
       services.notify("SYNC_SUCCESS");
     } else {
       console.error(
-        `CodeforcesSync: ❌ GitHub push failed for ${submissionId} — will retry next cycle.`,
+        `CF2Git: ❌ GitHub push failed for ${submissionId} — will retry next cycle.`,
       );
     }
 
@@ -287,7 +287,7 @@ export async function runSync(
   retry: RetryEngine,
 ): Promise<void> {
   if (isSyncing) {
-    console.log("CodeforcesSync: Sync already in progress, skipping.");
+    console.log("CF2Git: Sync already in progress, skipping.");
     return;
   }
 
@@ -296,7 +296,7 @@ export async function runSync(
       (retry.state.backoffUntil - Date.now()) / 1000,
     );
     console.log(
-      `CodeforcesSync: [Backoff] In cooldown — ${waitSec}s remaining ` +
+      `CF2Git: [Backoff] In cooldown — ${waitSec}s remaining ` +
         `(last failure: "${retry.state.lastFailureReason}"). Skipping this tick.`,
     );
     return;
@@ -323,7 +323,7 @@ export async function runSync(
       !settings.codeforcesHandle
     ) {
       console.log(
-        "CodeforcesSync: Sync aborted — missing GitHub credentials or Codeforces handle.",
+        "CF2Git: Sync aborted — missing GitHub credentials or Codeforces handle.",
       );
       return;
     }
@@ -332,7 +332,7 @@ export async function runSync(
 
     if (cfTabId === null) {
       console.log(
-        "CodeforcesSync: No Codeforces tab open. Will attempt RSS feed fallback.",
+        "CF2Git: No Codeforces tab open. Will attempt RSS feed fallback.",
       );
     }
 
@@ -351,7 +351,7 @@ export async function runSync(
     const acceptedSubmissions = submissions.filter(isAcceptedSubmission);
 
     if (acceptedSubmissions.length === 0) {
-      console.log("CodeforcesSync: No accepted submissions in latest batch.");
+      console.log("CF2Git: No accepted submissions in latest batch.");
       return;
     }
 
@@ -359,7 +359,7 @@ export async function runSync(
     await processSubmissions(acceptedSubmissions, synced, settings, services, storage);
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
-    console.error("CodeforcesSync: Unexpected error in sync loop:", msg);
+    console.error("CF2Git: Unexpected error in sync loop:", msg);
     retry.recordFailure(`Unexpected error: ${msg}`);
   } finally {
     isSyncing = false;

@@ -26,8 +26,8 @@ Read the [Engineering Constitution](ENGINEERING_CONSTITUTION.md) before starting
 ### Setup
 
 ```bash
-git clone https://github.com/mhdnazrul/CodeforcesSync.git
-cd CodeforcesSync
+git clone https://github.com/mhdnazrul/CodeforcesSync.git CF2Git
+cd CF2Git
 npm install
 npm run build           # Chrome / Edge
 npm run build:firefox   # Firefox

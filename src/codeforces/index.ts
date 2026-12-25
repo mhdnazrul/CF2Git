@@ -5,24 +5,91 @@ export function generateSubmissionUrl(sub: Submission): string {
 
   if (typeof contestId === "number" && contestId >= 100_000) {
     console.log(
-      `CodeforcesSync: Gym submission ${submissionId} (contest ${contestId})`
+      `CF2Git: Gym submission ${submissionId} (contest ${contestId})`
     );
     return `https://codeforces.com/gym/${contestId}/submission/${submissionId}`;
   }
 
   console.log(
-    `CodeforcesSync: Contest submission ${submissionId} (contest ${contestId ?? "n/a"})`
+    `CF2Git: Contest submission ${submissionId} (contest ${contestId ?? "n/a"})`
   );
   return `https://codeforces.com/contest/${contestId}/submission/${submissionId}`;
 }
 
-export interface RssEntry {
+interface RssEntry {
   title: string;
   link: string;
   description: string;
 }
 
-export function parseRssEntries(entries: RssEntry[]): Submission[] {
+function decodeXmlText(value: string): string {
+  const text = value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]*>/g, "");
+
+  return text.replace(
+    /&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi,
+    (entity, token: string) => {
+      const namedEntities: Record<string, string> = {
+        amp: "&",
+        lt: "<",
+        gt: ">",
+        quot: '"',
+        apos: "'",
+      };
+      const lowerToken = token.toLowerCase();
+      if (lowerToken in namedEntities) return namedEntities[lowerToken];
+      const codePoint = lowerToken.startsWith("#x")
+        ? Number.parseInt(lowerToken.slice(2), 16)
+        : Number.parseInt(lowerToken.slice(1), 10);
+      try {
+        return Number.isInteger(codePoint) ? String.fromCodePoint(codePoint) : entity;
+      } catch {
+        return entity;
+      }
+    },
+  );
+}
+
+function readXmlElement(block: string, name: string): string {
+  const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = block.match(
+    new RegExp(
+      `<((?:[\\w.-]+:)?${escapedName})\\b[^>]*>([\\s\\S]*?)<\\/\\1\\s*>`,
+      "i",
+    ),
+  );
+  return match ? decodeXmlText(match[2]) : "";
+}
+
+function readXmlLink(block: string): string {
+  const links = Array.from(
+    block.matchAll(
+      /<((?:[\w.-]+:)?link)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1\s*>)/gi,
+    ),
+  );
+  const parsedLinks = links.map((match) => {
+    const attributes: Record<string, string> = {};
+    for (const attribute of match[2].matchAll(
+      /([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
+    )) {
+      attributes[attribute[1].toLowerCase()] = decodeXmlText(
+        attribute[2] ?? attribute[3] ?? "",
+      );
+    }
+    return {
+      relation: attributes["rel"]?.toLowerCase() ?? "",
+      href: attributes["href"] ?? "",
+      text: decodeXmlText(match[3] ?? ""),
+    };
+  });
+  const preferred =
+    parsedLinks.find((link) => link.relation === "alternate") ??
+    parsedLinks[0];
+  return preferred?.href || preferred?.text || "";
+}
+
+function parseRssEntries(entries: RssEntry[]): Submission[] {
   const submissions: Submission[] = [];
 
   for (const entry of entries) {
@@ -67,40 +134,26 @@ export function parseRssEntries(entries: RssEntry[]): Submission[] {
 
 export function parseRssFeed(xmlText: string): Submission[] {
   try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xmlText, "text/xml");
-
-    if (doc.documentElement.nodeName === "parsererror") {
-      console.error(
-        `CodeforcesSync: [RSS] XML parse error: ${doc.documentElement.textContent}`
-      );
-      return [];
-    }
-
-    const isAtom = doc.getElementsByTagName("item").length === 0;
-    const elements = isAtom
-      ? Array.from(doc.getElementsByTagName("entry"))
-      : Array.from(doc.getElementsByTagName("item"));
-
-    const entries: RssEntry[] = elements.map((el) => {
-      const titleEl = el.getElementsByTagName("title")[0];
-      const title = titleEl ? titleEl.textContent || "" : "";
-
-      const linkEl = el.querySelector(
-        'link[rel="alternate"], link:not([rel])'
-      );
-      const link = linkEl?.getAttribute("href") || linkEl?.textContent || "";
-
-      const descEl = el.getElementsByTagName("description")[0];
-      const description = descEl ? descEl.textContent || "" : "";
-
-      return { title, link, description };
+    const elements = Array.from(
+      xmlText.matchAll(
+        /<((?:[\w.-]+:)?(?:item|entry))\b[^>]*>([\s\S]*?)<\/\1\s*>/gi,
+      ),
+    );
+    const entries: RssEntry[] = elements.map((match) => {
+      const block = match[2];
+      return {
+        title: readXmlElement(block, "title"),
+        link: readXmlLink(block),
+        description:
+          readXmlElement(block, "description") ||
+          readXmlElement(block, "summary"),
+      };
     });
 
     return parseRssEntries(entries);
   } catch (e) {
     console.error(
-      `CodeforcesSync: [RSS] Parse exception: ${e instanceof Error ? e.message : String(e)}`
+      `CF2Git: [RSS] Parse exception: ${e instanceof Error ? e.message : String(e)}`
     );
     return [];
   }
@@ -120,7 +173,7 @@ export async function fetchRssFeed(
     const feedUrl = feedUrls[i];
     try {
       console.log(
-        `CodeforcesSync: [RSS Tier 2] Attempt ${i + 1}/${feedUrls.length} — ${feedUrl}`
+        `CF2Git: [RSS Tier 2] Attempt ${i + 1}/${feedUrls.length} — ${feedUrl}`
       );
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15_000);
@@ -133,7 +186,7 @@ export async function fetchRssFeed(
 
         if (!res.ok) {
           console.warn(
-            `CodeforcesSync: [RSS Tier 2] HTTP ${res.status} from ${feedUrl}`
+            `CF2Git: [RSS Tier 2] HTTP ${res.status} from ${feedUrl}`
           );
           continue;
         }
@@ -141,7 +194,7 @@ export async function fetchRssFeed(
         const contentType = res.headers.get("content-type") || "";
         if (!contentType.includes("xml") && !contentType.includes("atom")) {
           console.warn(
-            `CodeforcesSync: [RSS Tier 2] Unexpected Content-Type: ${contentType}`
+            `CF2Git: [RSS Tier 2] Unexpected Content-Type: ${contentType}`
           );
           continue;
         }
@@ -149,7 +202,7 @@ export async function fetchRssFeed(
         const xmlText = await res.text();
         if (!xmlText || xmlText.length < 100) {
           console.warn(
-            `CodeforcesSync: [RSS Tier 2] Empty or too-short response: ${xmlText.length} chars`
+            `CF2Git: [RSS Tier 2] Empty or too-short response: ${xmlText.length} chars`
           );
           continue;
         }
@@ -157,13 +210,13 @@ export async function fetchRssFeed(
         const submissions = parseRssFeed(xmlText);
         if (submissions.length > 0) {
           console.log(
-            `CodeforcesSync: [RSS Tier 2] SUCCESS. Parsed ${submissions.length} submission(s).`
+            `CF2Git: [RSS Tier 2] SUCCESS. Parsed ${submissions.length} submission(s).`
           );
           return submissions;
         }
 
         console.warn(
-          `CodeforcesSync: [RSS Tier 2] Feed parsed but contains 0 accepted submissions.`
+          `CF2Git: [RSS Tier 2] Feed parsed but contains 0 accepted submissions.`
         );
       } finally {
         clearTimeout(timer);
@@ -171,12 +224,12 @@ export async function fetchRssFeed(
     } catch (e: unknown) {
       if (e instanceof DOMException && e.name === "AbortError") {
         console.warn(
-          `CodeforcesSync: [RSS Tier 2] Feed fetch timed out for ${feedUrl}`
+          `CF2Git: [RSS Tier 2] Feed fetch timed out for ${feedUrl}`
         );
       } else {
         const msg = e instanceof Error ? e.message : String(e);
         console.error(
-          `CodeforcesSync: [RSS Tier 2] Fetch/parse error from ${feedUrl}: ${msg}`
+          `CF2Git: [RSS Tier 2] Fetch/parse error from ${feedUrl}: ${msg}`
         );
       }
     }

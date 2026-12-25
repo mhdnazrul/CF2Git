@@ -16,12 +16,22 @@ export default function Header({ activeTab, onTabChange, cfHandle, ghRepoPath }:
 
   const handleRepoClick = () => {
     if (!ghRepoPath || !ghRepoPath.trim()) return;
-    browserApi.tabs.create({ url: `https://github.com/${ghRepoPath}` });
+    void browserApi.tabs
+      .create({ url: `https://github.com/${ghRepoPath}` })
+      .catch((error: unknown) =>
+        console.error("CF2Git: Failed to open the GitHub repository.", error),
+      );
   };
 
   const handleCfClick = () => {
     if (!cfHandle || !cfHandle.trim()) return;
-    browserApi.tabs.create({ url: `https://codeforces.com/profile/${encodeURIComponent(cfHandle)}` });
+    void browserApi.tabs
+      .create({
+        url: `https://codeforces.com/profile/${encodeURIComponent(cfHandle)}`,
+      })
+      .catch((error: unknown) =>
+        console.error("CF2Git: Failed to open the Codeforces profile.", error),
+      );
   };
 
   const handleThemeToggle = async () => {

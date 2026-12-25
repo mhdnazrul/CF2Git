@@ -4,23 +4,37 @@ export interface GithubCredentialStore {
   clear(): Promise<void>;
 }
 
+const MAX_RATE_LIMIT_WAIT_MS = 15_000;
+
 async function waitForRateLimitReset(
   res: Response,
   defaultDelayMs: number = 60_000,
 ): Promise<void> {
   const resetHeader = res.headers.get("x-ratelimit-reset");
-  if (resetHeader) {
-    const resetAt = parseInt(resetHeader, 10) * 1000;
+  const resetSeconds = resetHeader === null ? NaN : Number(resetHeader);
+  let delay: number;
+  if (Number.isFinite(resetSeconds) && resetSeconds > 0) {
+    const resetAt = resetSeconds * 1000;
     const now = Date.now();
-    const delay = Math.max(resetAt - now + 1000, 1000);
+    delay = Math.max(resetAt - now + 1000, 1000);
+    if (delay > MAX_RATE_LIMIT_WAIT_MS) {
+      throw new Error(
+        `RATE_LIMIT_EXCEEDED — GitHub quota resets in ${Math.ceil(delay / 1000)}s; retry on the next sync cycle.`,
+      );
+    }
     console.warn(
-      `CodeforcesSync: [GitHub] Rate limit hit. Waiting ${Math.round(delay / 1000)}s ` +
+      `CF2Git: [GitHub] Rate limit hit. Waiting ${Math.round(delay / 1000)}s ` +
         `until reset at ${new Date(resetAt).toLocaleTimeString()}.`,
     );
     await new Promise((r) => setTimeout(r, delay));
   } else {
+    if (defaultDelayMs > MAX_RATE_LIMIT_WAIT_MS) {
+      throw new Error(
+        "RATE_LIMIT_EXCEEDED — GitHub did not provide a reset time; retry on the next sync cycle.",
+      );
+    }
     console.warn(
-      `CodeforcesSync: [GitHub] Rate limit hit (no reset header). ` +
+      `CF2Git: [GitHub] Rate limit hit (no reset header). ` +
         `Waiting ${defaultDelayMs / 1000}s.`,
     );
     await new Promise((r) => setTimeout(r, defaultDelayMs));
@@ -32,6 +46,11 @@ export class GithubHandler {
 
   private readonly credentialStore: GithubCredentialStore;
   private readonly onTokenExpired?: () => void;
+
+  private contentsUrl(username: string, repo: string, path: string): string {
+    const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+    return `${this.baseUrl}/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
+  }
 
   constructor(
     credentialStore: GithubCredentialStore,
@@ -89,7 +108,7 @@ export class GithubHandler {
         if (res.status >= 500 && attempt < maxAttempts) {
           const backoffMs = Math.min(2000 * Math.pow(2, attempt - 1), 30_000);
           console.warn(
-            `CodeforcesSync: [GitHub] HTTP ${res.status} on attempt ${attempt}/${maxAttempts}. ` +
+            `CF2Git: [GitHub] HTTP ${res.status} on attempt ${attempt}/${maxAttempts}. ` +
               `Retrying in ${backoffMs / 1000}s…`,
           );
           await new Promise((r) => setTimeout(r, backoffMs));
@@ -113,7 +132,7 @@ export class GithubHandler {
         if (attempt < maxAttempts) {
           const backoffMs = Math.min(3000 * attempt, 15_000);
           console.warn(
-            `CodeforcesSync: [GitHub] Network error on attempt ${attempt}/${maxAttempts}: ` +
+            `CF2Git: [GitHub] Network error on attempt ${attempt}/${maxAttempts}: ` +
               `${msg}. Retrying in ${backoffMs / 1000}s…`,
           );
           await new Promise((r) => setTimeout(r, backoffMs));
@@ -131,7 +150,7 @@ export class GithubHandler {
           ? lastError
           : String(lastError);
     console.error(
-      `CodeforcesSync: [GitHub] All ${maxAttempts} fetch attempts failed. Last error: ${lastMsg}`,
+      `CF2Git: [GitHub] All ${maxAttempts} fetch attempts failed. Last error: ${lastMsg}`,
     );
     throw lastError || new Error("Fetch failed with no error details");
   }
@@ -142,20 +161,19 @@ export class GithubHandler {
     path: string,
   ): Promise<string | null> {
     try {
-      const url = `${this.baseUrl}/repos/${username}/${repo}/contents/${path}`;
+      const url = this.contentsUrl(username, repo, path);
       const res = await this.fetchWithRateLimit(url, { method: "GET" }, 4, 10_000);
       if (res.status === 404) return null;
       if (!res.ok) {
-        console.error(
-          `CodeforcesSync: [GitHub] checkFileExists HTTP ${res.status} for "${path}"`,
+        throw new Error(
+          `GitHub API returned ${res.status} while checking existing file "${path}"`,
         );
-        return null;
       }
       const data = (await res.json()) as Record<string, unknown>;
       const sha = data["sha"];
       return typeof sha === "string" ? sha : null;
     } catch (e) {
-      console.error("CodeforcesSync: checkFileExists error:", e);
+      console.error("CF2Git: checkFileExists error:", e);
       throw e;
     }
   }
@@ -169,7 +187,7 @@ export class GithubHandler {
   ): Promise<boolean> {
     try {
       const sha = await this.checkFileExists(username, repo, path);
-      const url = `${this.baseUrl}/repos/${username}/${repo}/contents/${path}`;
+      const url = this.contentsUrl(username, repo, path);
 
       const body: Record<string, unknown> = {
         message,
@@ -188,13 +206,13 @@ export class GithubHandler {
 
       const errText = await res.text().catch(() => "(unreadable)");
       console.error(
-        `CodeforcesSync: [GitHub] Upload error — HTTP ${res.status} for "${path}" | ${errText}`,
+        `CF2Git: [GitHub] Upload error — HTTP ${res.status} for "${path}" | ${errText}`,
       );
       return false;
     } catch (e: unknown) {
       const msg =
         e instanceof Error ? e.message : typeof e === "string" ? e : String(e);
-      console.error(`CodeforcesSync: [GitHub] Upload exception for "${path}": ${msg}`);
+      console.error(`CF2Git: [GitHub] Upload exception for "${path}": ${msg}`);
       return false;
     }
   }

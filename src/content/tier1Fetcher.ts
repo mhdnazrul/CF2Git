@@ -6,11 +6,17 @@ export interface InjectedFetchResult {
   error?: string;
 }
 
+const FETCH_TIMEOUT_MS = 15_000;
+
 export async function fetchSubmissions(url: string): Promise<InjectedFetchResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
   try {
     const res = await fetch(url, {
       method: "GET",
       credentials: "include",
+      signal: controller.signal,
       headers: {
         Accept: "application/json",
         "Cache-Control": "no-cache",
@@ -38,13 +44,20 @@ export async function fetchSubmissions(url: string): Promise<InjectedFetchResult
         status: res.status,
         body: null,
         isHtml: false,
-        error: "JSON parse failed",
+        error: controller.signal.aborted
+          ? "Request timed out"
+          : "JSON parse failed",
       };
     }
 
     return { ok: true, status: res.status, body, isHtml: false };
   } catch (err: unknown) {
+    if (controller.signal.aborted) {
+      return { ok: false, status: 0, body: null, isHtml: false, error: "Request timed out" };
+    }
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, status: 0, body: null, isHtml: false, error: msg };
+  } finally {
+    clearTimeout(timer);
   }
 }

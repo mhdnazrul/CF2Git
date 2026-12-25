@@ -6,7 +6,7 @@ export default function Footer() {
       <p className="text-[10px] text-muted font-mono whitespace-nowrap">
         Having Issues?{" "}
         <a 
-          href="https://github.com/mhdnazrul/CodeforcesSync/issues" 
+          href="https://github.com/mhdnazrul/CodeforcesSync/issues"
           target="_blank" 
           rel="noreferrer"
           className="text-primary hover:underline"

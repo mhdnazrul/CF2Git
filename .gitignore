@@ -7,7 +7,7 @@ dist-ssr
 build
 
 # Release Artifacts
-CodeforcesSync-*.zip
+CF2Git-*.zip
 
 # Environment Variables
 .env

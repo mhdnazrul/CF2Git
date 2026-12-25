@@ -46,7 +46,7 @@ startScheduler(alarms, () => {
     storage,
     retry,
   ).catch((e) =>
-    console.error("CodeforcesSync: Top-level sync exception:", e)
+    console.error("CF2Git: Top-level sync exception:", e)
   );
 });
 
@@ -155,7 +155,7 @@ async function handleOAuthFlow(): Promise<void> {
     try {
       await browserApi.storage.session.remove(["oauthVerifier", "oauthState"]);
     } catch (error: unknown) {
-      console.error("CodeforcesSync: Failed to clear OAuth session data.", error);
+      console.error("CF2Git: Failed to clear OAuth session data.", error);
       cleanupFailed = true;
       cleanupError = error;
     }
@@ -163,27 +163,36 @@ async function handleOAuthFlow(): Promise<void> {
 
   if (flowFailed) {
     if (cleanupFailed) {
-      console.error("CodeforcesSync: OAuth session cleanup also failed.", cleanupError);
+      console.error("CF2Git: OAuth session cleanup also failed.", cleanupError);
     }
     throw flowError;
   }
   if (cleanupFailed) throw cleanupError;
 
-  console.log("CodeforcesSync: [OAuth] Broadcasting OAUTH_COMPLETE...");
+  console.log("CF2Git: [OAuth] Broadcasting OAUTH_COMPLETE...");
   browserApi.runtime.sendMessage({ type: "OAUTH_COMPLETE", success: true }).catch(() => {});
 }
 
 browserApi.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (
+    typeof message !== "object" ||
+    message === null ||
+    !("type" in message) ||
+    typeof message.type !== "string"
+  ) {
+    return;
+  }
+
   if (message.type === "OAUTH_START") {
-    console.log("CodeforcesSync: [OAuth] OAUTH_START message received");
+    console.log("CF2Git: [OAuth] OAUTH_START message received");
     handleOAuthFlow()
       .then(() => {
-        console.log("CodeforcesSync: [OAuth] handleOAuthFlow succeeded, sending success response");
+        console.log("CF2Git: [OAuth] handleOAuthFlow succeeded, sending success response");
         sendResponse({ success: true });
       })
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
-        console.error("CodeforcesSync: [OAuth] handleOAuthFlow threw:", message, err);
+        console.error("CF2Git: [OAuth] handleOAuthFlow threw:", message, err);
         sendResponse({ error: message });
       });
     return true;
@@ -191,24 +200,38 @@ browserApi.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === "OAUTH_STATUS") {
     store.getSettings().then((s) => {
       sendResponse({ connected: !!s.githubToken, githubUsername: s.githubUsername });
+    }).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("CF2Git: Failed to read OAuth status.", error);
+      sendResponse({ error: message });
     });
     return true;
   }
   if (message.type === "VALIDATE_REPO") {
-    const repoName = message.repo as string;
+    if (typeof message.repo !== "string") {
+      sendResponse({ valid: false, error: "Repository name is required." });
+      return true;
+    }
+    const repoName = message.repo;
     validateRepo(repoName, credentialStore)
       .then((result) => sendResponse(result))
-      .catch((err) => sendResponse({ valid: false, error: err.message }));
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        sendResponse({ valid: false, error: message });
+      });
     return true;
   }
   if (message.type === "FETCH_CF_STATS") {
-    if (typeof message.handle !== "string" || !message.handle) {
+    if (typeof message.handle !== "string" || !message.handle.trim()) {
       sendResponse({ success: false, error: "Codeforces handle is required" });
       return true;
     }
-    getCfStats(message.handle)
+    getCfStats(message.handle.trim())
       .then((stats) => sendResponse({ success: true, stats }))
-      .catch((err) => sendResponse({ success: false, error: err.message }));
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        sendResponse({ success: false, error: message });
+      });
     return true;
   }
 });
@@ -228,28 +251,43 @@ async function validateRepo(
     return { valid: false, error: "Not authenticated with GitHub. Please re-authenticate." };
   }
 
-  const response = await fetch(
-    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github.v3+json",
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const response = await fetch(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github.v3+json",
+        },
+        signal: controller.signal,
       },
-    }
-  );
+    );
 
-  if (response.status === 200) {
-    const data = await response.json();
-    if (data.permissions && !data.permissions.push) {
-      return { valid: false, error: "You don't have write access to this repository." };
+    if (response.status === 200) {
+      const data = await response.json();
+      if (controller.signal.aborted) {
+        throw new Error("Repository validation timed out.");
+      }
+      if (data.permissions && !data.permissions.push) {
+        return { valid: false, error: "You don't have write access to this repository." };
+      }
+      return { valid: true };
     }
-    return { valid: true };
+    if (response.status === 404) {
+      return { valid: false, error: "Repository not found." };
+    }
+    if (response.status === 403) {
+      return { valid: false, error: "Access denied to this repository." };
+    }
+    return { valid: false, error: `GitHub API error (${response.status}). Please try again.` };
+  } catch (error: unknown) {
+    if (controller.signal.aborted) {
+      throw new Error("Repository validation timed out.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
-  if (response.status === 404) {
-    return { valid: false, error: "Repository not found." };
-  }
-  if (response.status === 403) {
-    return { valid: false, error: "Access denied to this repository." };
-  }
-  return { valid: false, error: `GitHub API error (${response.status}). Please try again.` };
 }

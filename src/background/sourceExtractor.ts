@@ -16,11 +16,20 @@ function withinTabBudget<T>(
   timeoutMessage: string,
   onLateResult?: (result: T) => void,
 ): Promise<T> {
+  const handleLateResult = (result: T) => {
+    try {
+      onLateResult?.(result);
+    } catch (error: unknown) {
+      console.error("CF2Git: Failed to handle a late extraction result.", error);
+    }
+  };
   const remainingMs = deadline - Date.now();
   if (remainingMs <= 0) {
-    if (onLateResult) {
-      operation.then(onLateResult, () => {});
-    }
+    operation.then(
+      handleLateResult,
+      (error: unknown) =>
+        console.warn("CF2Git: Extraction operation failed after its deadline.", error),
+    );
     return Promise.reject(new Error(timeoutMessage));
   }
 
@@ -33,8 +42,15 @@ function withinTabBudget<T>(
 
     operation.then(
       (result) => {
+        if (!settled && Date.now() >= deadline) {
+          settled = true;
+          clearTimeout(timeout);
+          handleLateResult(result);
+          reject(new Error(timeoutMessage));
+          return;
+        }
         if (settled) {
-          onLateResult?.(result);
+          handleLateResult(result);
           return;
         }
         settled = true;
@@ -42,7 +58,10 @@ function withinTabBudget<T>(
         resolve(result);
       },
       (error: unknown) => {
-        if (settled) return;
+        if (settled) {
+          console.warn("CF2Git: Extraction operation failed after its deadline.", error);
+          return;
+        }
         settled = true;
         clearTimeout(timeout);
         reject(error);
@@ -129,7 +148,7 @@ export async function fetchSourceCode(
   const timeoutMessage = `Tab extraction exceeded the 30s budget for submission ${submissionId}`;
 
   console.log(
-    `CodeforcesSync: [Extraction] Opening background tab for submission ${submissionId}`,
+    `CF2Git: [Extraction] Opening background tab for submission ${submissionId}`,
   );
 
   let tab: Tab | null = null;
@@ -144,7 +163,7 @@ export async function fetchSourceCode(
         if (lateTab.id == null) return;
         tabs.remove(lateTab.id).catch((error: unknown) =>
           console.error(
-            `CodeforcesSync: [Extraction Cleanup Failed] Tab ${lateTab.id}:`,
+            `CF2Git: [Extraction Cleanup Failed] Tab ${lateTab.id}:`,
             error,
           ),
         );
@@ -174,13 +193,13 @@ export async function fetchSourceCode(
       if (isSourceExtractionResult(result)) {
         if (result.status === "found") {
           console.log(
-            `CodeforcesSync: [Extraction OK] Submission ${submissionId}`,
+            `CF2Git: [Extraction OK] Submission ${submissionId}`,
           );
           return unescapeHtml(result.source);
         }
         if (result.status === "blocked") {
           console.error(
-            `CodeforcesSync: [Extraction Blocked] Login required for submission ${submissionId}`,
+            `CF2Git: [Extraction Blocked] Login required for submission ${submissionId}`,
           );
           return null;
         }
@@ -196,13 +215,13 @@ export async function fetchSourceCode(
     }
 
     console.error(
-      `CodeforcesSync: [Extraction Failed] ${describePendingResult(lastResult)} for ${submissionId}`,
+      `CF2Git: [Extraction Failed] ${describePendingResult(lastResult)} for ${submissionId}`,
     );
     return null;
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error(
-      `CodeforcesSync: [Extraction Error] Submission ${submissionId}: ${msg}`,
+      `CF2Git: [Extraction Error] Submission ${submissionId}: ${msg}`,
     );
     return null;
   } finally {
@@ -210,7 +229,7 @@ export async function fetchSourceCode(
     if (tabId != null) {
       tabs.remove(tabId).catch((error: unknown) =>
         console.error(
-          `CodeforcesSync: [Extraction Cleanup Failed] Tab ${tabId}:`,
+          `CF2Git: [Extraction Cleanup Failed] Tab ${tabId}:`,
           error,
         ),
       );

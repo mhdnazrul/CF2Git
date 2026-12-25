@@ -9,7 +9,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in CodeforcesSync, please report it privately. **Do not** disclose it publicly until we have had a chance to address it.
+If you discover a security vulnerability in CF2Git, please report it privately. **Do not** disclose it publicly until we have had a chance to address it.
 
 ### How to Report
 

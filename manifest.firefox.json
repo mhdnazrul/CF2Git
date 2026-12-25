@@ -1,5 +1,5 @@
 {
-  "name": "CodeforcesSync",
+  "name": "CF2Git",
   "version": "0.0.0",
   "description": "Automatically syncs your accepted Codeforces submissions to a GitHub repository and tracks your daily solving streak.",
   "manifest_version": 3,

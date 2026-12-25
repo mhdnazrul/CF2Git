@@ -1,4 +1,4 @@
-export const languageMap: Record<string, string> = {
+const languageMap: Record<string, string> = {
   "C++11": ".cpp",
   "C++14": ".cpp",
   "C++17": ".cpp",

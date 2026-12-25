@@ -74,8 +74,8 @@ class ChromeRuntimeService implements RuntimeService {
 }
 
 class ChromeAlarmsService implements AlarmsService {
-  create(name: string, alarmInfo: { periodInMinutes: number }): void {
-    browserApi.alarms.create(name, alarmInfo);
+  async create(name: string, alarmInfo: { periodInMinutes: number }): Promise<void> {
+    await browserApi.alarms.create(name, alarmInfo);
   }
 
   get(name: string): Promise<Alarm | undefined> {

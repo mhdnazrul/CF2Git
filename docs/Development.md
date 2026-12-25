@@ -10,8 +10,8 @@
 
 ```bash
 # Clone the repository
-git clone https://github.com/mhdnazrul/CodeforcesSync.git
-cd CodeforcesSync
+git clone https://github.com/mhdnazrul/CodeforcesSync.git CF2Git
+cd CF2Git
 
 # Install dependencies
 npm install
