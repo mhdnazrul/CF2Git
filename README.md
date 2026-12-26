@@ -1,38 +1,38 @@
 <div align="center">
   <img src="src/assets/cf2git-mark.png" alt="CF2Git mark" width="128" />
   <h1>CF2Git</h1>
+  </div>
+  <div align="center">
   <p><strong>Automatically sync your accepted Codeforces solutions to GitHub.</strong></p>
 
-  <p>
-    <a href="https://github.com/mhdnazrul/CodeforcesSync/releases"><img src="https://img.shields.io/github/v/release/mhdnazrul/CodeforcesSync?style=for-the-badge&color=blue" alt="Release Badge"/></a>
-    <a href="https://github.com/mhdnazrul/CodeforcesSync/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-success.svg?style=for-the-badge" alt="License Badge"/></a>
-    <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript" alt="TypeScript"/></a>
-    <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react" alt="React"/></a>
-    <a href="https://developer.chrome.com/docs/extensions/mv3/"><img src="https://img.shields.io/badge/Chrome%20Extension-MV3-4285F4?style=for-the-badge&logo=googlechrome" alt="Chrome Extension MV3"/></a>
-    <a href="https://github.com/mhdnazrul/CodeforcesSync/stargazers"><img src="https://img.shields.io/github/stars/mhdnazrul/CodeforcesSync?style=for-the-badge&color=yellow" alt="Stars Badge"/></a>
-    <a href="https://github.com/mhdnazrul/CodeforcesSync/network/members"><img src="https://img.shields.io/github/forks/mhdnazrul/CodeforcesSync?style=for-the-badge&color=orange" alt="Forks Badge"/></a>
-  </p>
-</div>
+[![Latest Tag Version](https://img.shields.io/github/v/tag/mhdnazrul/CF2Git?style=for-the-badge&color=007ACC&label=version)](https://github.com/mhdnazrul/CF2Git/tags)
+[![Release Badge](https://img.shields.io/github/v/release/mhdnazrul/CF2Git?style=for-the-badge&color=blue&label=release)](https://github.com/mhdnazrul/CF2Git/releases)
+[![License Badge](https://img.shields.io/badge/License-MIT-success.svg?style=for-the-badge)](https://github.com/mhdnazrul/CF2Git/blob/main/LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
+[![Chrome Extension MV3](https://img.shields.io/badge/Chrome%20Extension-MV3-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/mv3/)
+[![Stars Badge](https://img.shields.io/github/stars/mhdnazrul/CF2Git?style=for-the-badge&color=yellow)](https://github.com/mhdnazrul/CF2Git/stargazers)
+[![Forks Badge](https://img.shields.io/github/forks/mhdnazrul/CF2Git?style=for-the-badge&color=orange)](https://github.com/mhdnazrul/CF2Git/network/members)
+[![Issues Badge](https://img.shields.io/github/issues/mhdnazrul/CF2Git?style=for-the-badge&color=red)](https://github.com/mhdnazrul/CF2Git/issues)
+
+[Quick Start](#quick-start) • [Features](#features) • [Screenshots](#screenshots) • [Installation](#installation) • [Architecture](#architecture-overview) • [Troubleshooting](#troubleshooting)
 
 ---
+</div>
 
 ## Quick Start
 
-```bash
-# 1. Download the latest release
-#    https://github.com/mhdnazrul/CodeforcesSync/releases
-
-# 2. Extract the browser-specific ZIP
-#    CF2Git-Chrome-X.X.X.zip, CF2Git-Edge-X.X.X.zip,
-#    or CF2Git-Firefox-X.X.X.zip
-# 3. Load the extracted folder:
-#    Chrome: chrome://extensions → Developer mode → Load unpacked
-#    Edge:   edge://extensions → Developer mode → Load unpacked
-#    Firefox: about:debugging#/runtime/this-firefox → Load Temporary Add-on
-
-# 4. Open CF2Git → connect GitHub → enter Codeforces handle → link a repo
-# 5. Solve a problem on Codeforces — it appears on GitHub on a later sync poll
-```
+1. **Download the latest release** from the [Releases page](https://github.com/mhdnazrul/CF2Git/releases) (current series: `v3.0.0`).
+2. **Extract the browser-specific ZIP:**
+   - `CF2Git-Chrome-X.X.X.zip`
+   - `CF2Git-Edge-X.X.X.zip`
+   - `CF2Git-Firefox-X.X.X.zip`
+3. **Load the extracted folder into your browser:**
+   - **Chrome:** `chrome://extensions` → enable **Developer mode** → **Load unpacked**
+   - **Edge:** `edge://extensions` → enable **Developer mode** → **Load unpacked**
+   - **Firefox (140+):** `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → select `manifest.json`
+4. **Setup:** Open **CF2Git** → connect **GitHub** → enter your **Codeforces handle** → link a **repository**.
+5. **Solve & Sync:** Solve a problem on Codeforces — it automatically appears on GitHub on the next sync poll.
 
 > No manual copying, no manual committing. The extension runs in the background.
 
@@ -40,9 +40,7 @@
 
 ## Overview
 
-**CF2Git** is a browser extension for competitive programmers. It bridges Codeforces solving activity with GitHub by detecting accepted submissions and pushing their source code to a repository of your choice. The GitHub repository keeps its existing slug for compatibility; the extension and release ZIPs use the CF2Git brand.
-
-The extension runs entirely in the background — no manual copying, no manual committing. Solve a problem, and it appears on GitHub.
+**CF2Git** is a browser extension for competitive programmers. It bridges Codeforces solving activity with GitHub by detecting accepted submissions and pushing their source code to a repository of your choice. The GitHub repository keeps its existing slug (`CodeforcesSync`) for compatibility; the extension and release ZIPs use the **CF2Git** brand.
 
 ---
 
@@ -50,7 +48,7 @@ The extension runs entirely in the background — no manual copying, no manual c
 
 - **Automated syncing** — Accepted submissions are detected and pushed to GitHub automatically.
 - **Real-time streak tracking** — Built-in dashboard shows your current streak, best streak, and weekly calendar.
-- **Smart language detection** — Parses Codeforces language tags (GNU C++20, PyPy 3, etc.) and maps them to standard file extensions (.cpp, .py, .js, ...).
+- **Smart language detection** — Parses Codeforces language tags (GNU C++20, PyPy 3, etc.) and maps them to standard file extensions (`.cpp`, `.py`, `.js`, ...).
 - **Cloudflare bypass** — Uses your active Codeforces tab session to fetch source code without triggering Cloudflare blocks.
 - **Custom subdirectories** — Organize solutions into a specific folder (e.g., `solutions/`) via the popup settings.
 - **Rate-limit aware** — Respects GitHub secondary rate limits and Codeforces API limits with automatic backoff.
@@ -62,11 +60,11 @@ The extension runs entirely in the background — no manual copying, no manual c
 ## Screenshots
 
 | Welcome | GitHub Auth | Repository Setup |
-|:-------:|:-----------:|:----------------:|
+| :---: | :---: | :---: |
 | ![Welcome](public/UI/page%201%20-%20Welcome.png) | ![GitHub Auth](public/UI/Page%202%20-%20Github%20Connection.png) | ![Repository](public/UI/Page%204%20-%20Repository%20Setup.png) |
 
 | Codeforces Auth | Dashboard | Settings |
-|:---------------:|:---------:|:--------:|
+| :---: | :---: | :---: |
 | ![Codeforces](public/UI/page%203-%20Codeforces%20Connection.png) | ![Dashboard](public/UI/page%205%20-%20finish%20to%20main%20Dashboard.png) | ![Settings](public/UI/page%206%20-%20main%20page%20to%20setting%20page.png) |
 
 ---
@@ -75,13 +73,13 @@ The extension runs entirely in the background — no manual copying, no manual c
 
 ### Prerequisites
 
-- **Google Chrome** (102+) or **Microsoft Edge** (Chromium-based) or **Mozilla Firefox** (140+)
+- **Google Chrome** (102+), **Microsoft Edge** (Chromium-based), or **Mozilla Firefox** (140+)
 - **A GitHub account** with a repository to store solutions
 - **A Codeforces account** (the handle you solve problems under)
 
 ### Option 1: GitHub Releases (Recommended)
 
-1. Go to the [Releases page](https://github.com/mhdnazrul/CodeforcesSync/releases).
+1. Go to the [Releases page](https://github.com/mhdnazrul/CF2Git/releases).
 2. Download the browser-specific `CF2Git-Chrome-X.X.X.zip`, `CF2Git-Edge-X.X.X.zip`, or `CF2Git-Firefox-X.X.X.zip`.
 3. Extract the ZIP file to a folder on your computer.
 4. In Chrome, open `chrome://extensions`; in Edge, open `edge://extensions`. Enable **Developer mode** and select **Load unpacked**.
@@ -92,7 +90,7 @@ The extension runs entirely in the background — no manual copying, no manual c
 
 ```bash
 # Clone the repository
-git clone https://github.com/mhdnazrul/CodeforcesSync.git CF2Git
+git clone https://github.com/mhdnazrul/CF2Git.git CF2Git
 cd CF2Git
 
 # Install dependencies
@@ -122,7 +120,7 @@ The extension uses GitHub OAuth to authenticate. You need to register an OAuth A
 
 1. Go to **GitHub Settings → Developer settings → OAuth Apps → New OAuth App**.
 2. Set **Application name** to `CF2Git`.
-3. Set **Homepage URL** to `https://github.com/mhdnazrul/CodeforcesSync` (or your fork's repository page).
+3. Set **Homepage URL** to `https://github.com/mhdnazrul/CF2Git` (or your fork's repository page).
 4. Set **Authorization callback URL** to `https://<your-vercel-deployment>.vercel.app/api/oauth/callback`.
 5. Generate a **Client Secret** and note the **Client ID**.
 6. Configure `OAUTH_CALLBACK_URL` on Vercel to exactly match the callback URL above. Also set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` there.
@@ -173,39 +171,39 @@ Access settings from the gear icon in the header:
 
 ## Architecture Overview
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
-│                   Chrome Extension (MV3)                     │
+│                   Chrome Extension (MV3)                    │
 │                                                             │
-│  ┌──────────┐   ┌───────────┐   ┌───────────────────────┐  │
-│  │  Popup   │   │  Service   │   │    Content Scripts    │  │
-│  │ (React)  │◄──┤  Worker   │──►│  (injected into CF)   │  │
-│  └────┬─────┘   └─────┬─────┘   └───────────────────────┘  │
+│  ┌──────────┐   ┌───────────┐   ┌───────────────────────┐   │
+│  │  Popup   │   │  Service  │   │    Content Scripts    │   │
+│  │ (React)  │◄──┤  Worker   │──►│  (injected into CF)   │   │
+│  └────┬─────┘   └─────┬─────┘   └───────────────────────┘   │
 │       │               │                                     │
 │       ▼               ▼                                     │
 │  ┌──────────┐   ┌───────────┐                               │
-│  │ Settings │   │   Sync    │   ┌──────────────────┐        │
-│  │  Store   │   │  Engine   │──►│  GitHub REST API  │        │
-│  └──────────┘   └─────┬─────┘   └──────────────────┘        │
+│  │ Settings │   │   Sync    │   ┌───────────────────────┐   │
+│  │  Store   │   │  Engine   │──►│    GitHub REST API    │   │
+│  └──────────┘   └─────┬─────┘   └───────────────────────┘   │
 │                       │                                     │
 │                       ▼                                     │
-│              ┌──────────────────┐                            │
-│              │  Codeforces API  │                            │
-│              │  + RSS Feed      │                            │
-│              └──────────────────┘                            │
-└─────────────────────────────────────────────────────────────┘
-           │
-           ▼
-  ┌──────────────────┐
-  │  Vercel OAuth    │
-  │  Broker (auth)   │
-  └──────────────────┘
+│              ┌──────────────────┐                           │
+│              │  Codeforces API  │                           │
+│              │   + RSS Feed     │                           │
+│              └──────────────────┘                           │
+└───────────────────────┬─────────────────────────────────────┘
+                        │
+                        ▼
+               ┌──────────────────┐
+               │   Vercel OAuth   │
+               │  Broker (auth)   │
+               └──────────────────┘
 ```
 
 ### Key Modules
 
 | Module | Location | Purpose |
-|--------|----------|---------|
+| :--- | :--- | :--- |
 | Background | `src/background/` | Service worker lifecycle, alarm scheduling, message routing |
 | Sync Engine | `src/sync/` | Submission polling, deduplication, retry with exponential backoff |
 | GitHub | `src/github/` | GitHub REST API client, token management, file upload |
@@ -221,7 +219,7 @@ See [Architecture](docs/Architecture.md) for detailed documentation.
 
 ## Project Structure
 
-```
+```text
 CF2Git/
 ├── api/oauth/           # Vercel serverless functions for OAuth broker
 ├── docs/                # Documentation
@@ -292,7 +290,7 @@ For tagged release builds, configure the same value as the `VITE_OAUTH_BROKER_UR
 ## Troubleshooting
 
 | Problem | Solution |
-|---------|----------|
+| :--- | :--- |
 | **Code not syncing** | Ensure a Codeforces tab is open in your browser. The extension needs your active session to fetch source code. |
 | **Cloudflare blocked** | Keep `codeforces.com` actively open. The content script requires the live DOM to extract submission source. |
 | **OAuth fails** | Verify your Vercel broker is deployed and environment variables (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`) are set correctly. |
@@ -336,7 +334,6 @@ See [FAQ](docs/FAQ.md) for more answers.
 - [ ] All Submissions Sync (sync all accepted submissions, not just recent)
 - [ ] Custom commit messages
 - [ ] Chrome Web Store and Firefox Add-ons (AMO) submission
-- [ ] Support for other platforms (LeetCode, AtCoder, CodeChef)
 
 See [Roadmap](docs/Roadmap.md) for details.
 
@@ -371,12 +368,8 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and th
 Distributed under the MIT License. See [LICENSE](LICENSE) for details.
 
 ---
-
 <div align="center">
-  <p>Made with ❤️ by <a href="https://github.com/mhdnazrul">Nazrul</a></p>
-  <p>
-    <a href="https://github.com/mhdnazrul/CodeforcesSync">GitHub</a> •
-    <a href="https://github.com/mhdnazrul/CodeforcesSync/issues">Issues</a> •
-    <a href="https://github.com/mhdnazrul/CodeforcesSync/discussions">Discussions</a>
-  </p>
-</div>
+
+Made with ❤️ by [Nazrul](https://github.com/mhdnazrul)  
+[GitHub](https://github.com/mhdnazrul/CF2Git) • [Issues](https://github.com/mhdnazrul/CF2Git/issues) • [Discussions](https://github.com/mhdnazrul/CF2Git/discussions)
+<div>
