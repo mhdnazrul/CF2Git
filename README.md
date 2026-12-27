@@ -1,23 +1,20 @@
 <div align="center">
   <img src="src/assets/cf2git-mark.png" alt="CF2Git mark" width="128" />
   <h1>CF2Git</h1>
-  </div>
-  <div align="center">
   <p><strong>Automatically sync your accepted Codeforces solutions to GitHub.</strong></p>
 
-[![Latest Tag Version](https://img.shields.io/github/v/tag/mhdnazrul/CF2Git?style=for-the-badge&color=007ACC&label=version)](https://github.com/mhdnazrul/CF2Git/tags)
-[![Release Badge](https://img.shields.io/github/v/release/mhdnazrul/CF2Git?style=for-the-badge&color=blue&label=release)](https://github.com/mhdnazrul/CF2Git/releases)
-[![License Badge](https://img.shields.io/badge/License-MIT-success.svg?style=for-the-badge)](https://github.com/mhdnazrul/CF2Git/blob/main/LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
-[![Chrome Extension MV3](https://img.shields.io/badge/Chrome%20Extension-MV3-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/mv3/)
-[![Stars Badge](https://img.shields.io/github/stars/mhdnazrul/CF2Git?style=for-the-badge&color=yellow)](https://github.com/mhdnazrul/CF2Git/stargazers)
-[![Forks Badge](https://img.shields.io/github/forks/mhdnazrul/CF2Git?style=for-the-badge&color=orange)](https://github.com/mhdnazrul/CF2Git/network/members)
-[![Issues Badge](https://img.shields.io/github/issues/mhdnazrul/CF2Git?style=for-the-badge&color=red)](https://github.com/mhdnazrul/CF2Git/issues)
+  <a href="https://github.com/mhdnazrul/CF2Git/tags"><img src="https://img.shields.io/github/v/tag/mhdnazrul/CF2Git?style=flat-square&color=007ACC&label=version" alt="Version" /></a>
+  <a href="https://github.com/mhdnazrul/CF2Git/releases"><img src="https://img.shields.io/github/v/release/mhdnazrul/CF2Git?style=flat-square&color=blue&label=release" alt="Release" /></a>
+  <a href="https://github.com/mhdnazrul/CF2Git/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-success.svg?style=flat-square" alt="License" /></a>
+  <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
+  <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React" /></a>
+  <a href="https://developer.chrome.com/docs/extensions/mv3/"><img src="https://img.shields.io/badge/Chrome%20Extension-MV3-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="MV3" /></a>
+  <a href="https://github.com/mhdnazrul/CF2Git/stargazers"><img src="https://img.shields.io/github/stars/mhdnazrul/CF2Git?style=flat-square&color=yellow" alt="Stars" /></a>
+  <a href="https://github.com/mhdnazrul/CF2Git/issues"><img src="https://img.shields.io/github/issues/mhdnazrul/CF2Git?style=flat-square&color=red" alt="Issues" /></a>
 
-[Quick Start](#quick-start) • [Features](#features) • [Screenshots](#screenshots) • [Installation](#installation) • [Architecture](#architecture-overview) • [Troubleshooting](#troubleshooting)
+  <br />
 
----
+  [Quick Start](#quick-start) • [Features](#features) • [Screenshots](#screenshots) • [Installation](#installation) • [Architecture](#architecture-overview) • [Troubleshooting](#troubleshooting)
 </div>
 
 ## Quick Start
