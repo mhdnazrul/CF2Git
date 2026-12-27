@@ -27,7 +27,7 @@ Yes. You need a GitHub account with a repository to store your solutions. You al
 
 ### How do I install the extension?
 
-Download the browser-specific release ZIP (`CF2Git-Chrome-*`, `CF2Git-Edge-*`, or `CF2Git-Firefox-*`) from the [Releases page](https://github.com/mhdnazrul/CodeforcesSync/releases), extract it, and load it unpacked in the matching browser. Firefox 140+ uses `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on**.
+Download the browser-specific release ZIP (`CF2Git-Chrome-*`, `CF2Git-chromium based-*`, or `CF2Git-Firefox-*`) from the [Releases page](https://github.com/mhdnazrul/CF2Git/releases), extract it, and load it unpacked in the matching browser. Firefox 140+ uses `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on**.
 
 ### Is it available on the Chrome Web Store or Firefox Add-ons (AMO)?
 
@@ -129,8 +129,8 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for guidelines. Contributions are welc
 
 ### How do I report a bug?
 
-Open a [bug report](https://github.com/mhdnazrul/CodeforcesSync/issues/new?template=bug_report.md) with steps to reproduce, Chrome version, and console logs from the service worker and popup.
+Open a [bug report](https://github.com/mhdnazrul/CF2Git/issues/new?template=bug_report.md) with steps to reproduce, Chrome version, and console logs from the service worker and popup.
 
 ### How do I request a feature?
 
-Open a [feature request](https://github.com/mhdnazrul/CodeforcesSync/issues/new?template=feature_request.md).
+Open a [feature request](https://github.com/mhdnazrul/CF2Git/issues/new?template=feature_request.md).

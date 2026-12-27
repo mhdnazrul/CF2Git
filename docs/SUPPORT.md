@@ -14,22 +14,22 @@ Start with the documentation in the `docs/` directory:
 
 ### GitHub Issues
 
-- **Bug reports** — Open a [bug report](https://github.com/mhdnazrul/CodeforcesSync/issues/new?template=bug_report.md).
-- **Feature requests** — Open a [feature request](https://github.com/mhdnazrul/CodeforcesSync/issues/new?template=feature_request.md).
-- **Questions** — Open a [question](https://github.com/mhdnazrul/CodeforcesSync/issues/new?template=question.md).
+- **Bug reports** — Open a [bug report](https://github.com/mhdnazrul/CF2Git/issues/new?template=bug_report.md).
+- **Feature requests** — Open a [feature request](https://github.com/mhdnazrul/CF2Git/issues/new?template=feature_request.md).
+- **Questions** — Open a [question](https://github.com/mhdnazrul/CF2Git/issues/new?template=question.md).
 
 ### Discussions
 
-For general questions, ideas, or community support, use [GitHub Discussions](https://github.com/mhdnazrul/CodeforcesSync/discussions).
+For general questions, ideas, or community support, use [GitHub Discussions](https://github.com/mhdnazrul/CF2Git/discussions).
 
 ### Email
 
-For security issues only: **mhdnazrul511@gmail.com** (see [SECURITY.md](SECURITY.md)).
+For security issues only: **mhdnazrul511@gmail.com** (see [SECURITY.md](../SECURITY.md)).
 
 ## Before Opening an Issue
 
-1. Check the [Troubleshooting](docs/Troubleshooting.md) guide.
-2. Search [existing issues](https://github.com/mhdnazrul/CodeforcesSync/issues) to see if your problem has already been reported.
+1. Check the [Troubleshooting](Troubleshooting.md) guide.
+2. Search [existing issues](https://github.com/mhdnazrul/CF2Git/issues) to see if your problem has already been reported.
 3. Make sure you are on the latest release version.
 
 ## Response Times

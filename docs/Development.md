@@ -10,7 +10,7 @@
 
 ```bash
 # Clone the repository
-git clone https://github.com/mhdnazrul/CodeforcesSync.git CF2Git
+git clone https://github.com/mhdnazrul/CF2Git.git CF2Git
 cd CF2Git
 
 # Install dependencies
@@ -28,7 +28,7 @@ Each build replaces `dist/`; build and load one browser target at a time. Load `
 - **Edge:** `edge://extensions` → Developer mode → Load unpacked
 - **Firefox 140+:** `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → select `dist/manifest.json`
 
-Tagged releases create `CF2Git-Chrome-X.X.X.zip`, `CF2Git-Edge-X.X.X.zip`, and `CF2Git-Firefox-X.X.X.zip` (the tag's leading `v` is omitted from the archive version).
+Tagged releases create `CF2Git-Chrome-X.X.X.zip`, `CF2Git-chromium based-X.X.X.zip`, and `CF2Git-Firefox-X.X.X.zip` (the tag's leading `v` and any pre-release suffix are omitted from the archive version).
 
 ## Development Builds
 
@@ -120,6 +120,8 @@ VITE_OAUTH_BROKER_URL=https://<your-vercel-deployment>.vercel.app
 ```
 
 This variable is embedded at build time by Vite. It tells the extension where to find the OAuth broker for GitHub authentication. For tagged release builds, set the same value as the `VITE_OAUTH_BROKER_URL` GitHub Actions secret. On Vercel, configure `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `OAUTH_CALLBACK_URL` (the exact HTTPS URL ending in `/api/oauth/callback`). The callback URL must match the GitHub OAuth App setting.
+
+If GitHub sign-in reports missing or invalid build configuration, set `VITE_OAUTH_BROKER_URL` to the broker's HTTPS origin (without a path, query, or fragment), then rebuild and reload the extension. The build does not read `.env` at runtime.
 
 ## Architecture Rules
 

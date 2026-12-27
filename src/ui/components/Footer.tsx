@@ -1,12 +1,10 @@
-import React from "react";
-
 export default function Footer() {
   return (
     <div className="w-full text-center py-4 bg-surface mt-auto">
       <p className="text-[10px] text-muted font-mono whitespace-nowrap">
         Having Issues?{" "}
         <a 
-          href="https://github.com/mhdnazrul/CodeforcesSync/issues"
+          href="https://github.com/mhdnazrul/CF2Git/issues"
           target="_blank" 
           rel="noreferrer"
           className="text-primary hover:underline"

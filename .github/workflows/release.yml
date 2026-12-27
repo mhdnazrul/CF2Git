@@ -1,6 +1,7 @@
 # Release pipeline for CF2Git
 #
-# Builds, packages, and publishes the extension for Chrome, Edge, and Firefox
+# Builds, packages, and publishes the extension for Chrome, Chromium-based
+# browsers, and Firefox
 # whenever a semver tag v<major>.<minor>.<patch> (optionally with a pre-release
 # suffix) is pushed.
 #
@@ -24,13 +25,12 @@
 # Permissions
 # ─────────────
 #   contents: write          — create the GitHub Release and upload ZIP assets
-#   pull-requests: read      — required by generate-notes API to read merged
-#                              PR titles for auto-generated release notes
 #
 # Jobs
 # ─────
 #   release (single job)     — validate → lint → build (Chrome) → build (Firefox)
-#                              → package 3 ZIPs → create GitHub Release
+#                              → package 3 ZIPs → create GitHub Release with
+#                              curated changelog notes
 #                              Single-job design avoids cross-job artifact
 #                              upload/download overhead and is simpler to
 #                              troubleshoot on GitHub Free.
@@ -44,7 +44,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: read
 
 defaults:
   run:
@@ -60,17 +59,35 @@ jobs:
 
       - name: Validate semver tag
         run: |
-          node -e "
-            const tag = process.env.GITHUB_REF_NAME;
-            if (!/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(tag)) {
-              console.error('FAIL: tag \"' + tag + '\" is not a valid semver tag (vX.Y.Z[-pre-release])');
-              console.error('      Use numeric major/minor/patch components and optional');
-              console.error('      dot-separated alphanumeric or hyphenated pre-release identifiers.');
-              process.exit(1);
-            }
-            const ver = tag.slice(1);
-            console.log('✓ Tag \"' + tag + '\" validated — version ' + ver);
-          "
+          node <<'NODE'
+          const fs = require("node:fs");
+          const tag = process.env.GITHUB_REF_NAME;
+          const match = tag.match(
+            /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/,
+          );
+          if (!match) {
+            throw new Error(`Invalid release tag "${tag}"; expected vX.Y.Z with an optional pre-release suffix.`);
+          }
+
+          const components = match.slice(1, 4).map(Number);
+          if (components.some((part) => !Number.isSafeInteger(part) || part > 65535)) {
+            throw new Error("Manifest version components must be integers from 0 through 65535.");
+          }
+          if (
+            match[4] &&
+            match[4].split(".").some((part) => /^\d+$/.test(part) && part.length > 1 && part.startsWith("0"))
+          ) {
+            throw new Error("Numeric pre-release identifiers must not contain leading zeroes.");
+          }
+
+          const manifestVersion = components.join(".");
+          const releaseVersion = `${manifestVersion}${match[4] ? `-${match[4]}` : ""}`;
+          fs.appendFileSync(
+            process.env.GITHUB_ENV,
+            `VERSION=${releaseVersion}\nASSET_VERSION=${manifestVersion}\n`,
+          );
+          console.log(`Validated tag "${tag}" — release ${releaseVersion}, manifest ${manifestVersion}`);
+          NODE
 
       - name: Setup Node.js LTS
         uses: actions/setup-node@v4
@@ -84,29 +101,27 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Extract version from tag
-        run: |
-          VERSION=${GITHUB_REF_NAME#v}
-          MANIFEST_VERSION=${VERSION%%-*}
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "MANIFEST_VERSION=$MANIFEST_VERSION" >> "$GITHUB_ENV"
-
       - name: Write release version to source files
         run: |
-          node -e "
-            const fs = require('fs');
-            const versions = {
-              'package.json': process.env.VERSION,
-              'manifest.json': process.env.MANIFEST_VERSION,
-              'manifest.firefox.json': process.env.MANIFEST_VERSION
-            };
-            Object.entries(versions).forEach(([f, ver]) => {
-              const p = JSON.parse(fs.readFileSync(f, 'utf8'));
-              p.version = ver;
-              fs.writeFileSync(f, JSON.stringify(p, null, 2) + '\n');
-              console.log(f + ' -> ' + ver);
-            });
-          "
+          node <<'NODE'
+          const fs = require("node:fs");
+          const manifestVersion = process.env.ASSET_VERSION;
+          if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(manifestVersion)) {
+            throw new Error(`Refusing invalid extension manifest version "${manifestVersion}".`);
+          }
+
+          for (const file of ["manifest.json", "manifest.firefox.json"]) {
+            const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+            manifest.version = manifestVersion;
+            fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+            console.log(`${file} -> ${manifestVersion}`);
+          }
+
+          const packageJson = JSON.parse(fs.readFileSync("package.json", "utf8"));
+          packageJson.version = process.env.VERSION;
+          fs.writeFileSync("package.json", `${JSON.stringify(packageJson, null, 2)}\n`);
+          console.log(`package.json -> ${process.env.VERSION}`);
+          NODE
 
       - name: Verify version consistency
         run: |
@@ -117,11 +132,13 @@ jobs:
           echo "manifest.json:        $MAN_VER"
           echo "manifest.firefox.json: $FF_VER"
           echo "Git tag:              ${{ env.VERSION }}"
-          echo "Manifest version:     ${{ env.MANIFEST_VERSION }}"
+          echo "Manifest version:     ${{ env.ASSET_VERSION }}"
           [[ "$PKG_VER" == "${{ env.VERSION }}" ]] || { echo "FAIL: package.json version mismatch"; exit 1; }
-          [[ "$MAN_VER" == "${{ env.MANIFEST_VERSION }}" ]] || { echo "FAIL: manifest.json version mismatch"; exit 1; }
-          [[ "$FF_VER" == "${{ env.MANIFEST_VERSION }}" ]] || { echo "FAIL: manifest.firefox.json version mismatch"; exit 1; }
-          echo "✓ Package matches release tag; both manifests match: ${{ env.MANIFEST_VERSION }}"
+          [[ "$MAN_VER" == "${{ env.ASSET_VERSION }}" ]] || { echo "FAIL: manifest.json version mismatch"; exit 1; }
+          [[ "$FF_VER" == "${{ env.ASSET_VERSION }}" ]] || { echo "FAIL: manifest.firefox.json version mismatch"; exit 1; }
+          [[ "$MAN_VER" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "FAIL: Chrome manifest version is not strict X.Y.Z"; exit 1; }
+          [[ "$FF_VER" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "FAIL: Firefox manifest version is not strict X.Y.Z"; exit 1; }
+          echo "✓ Package matches release tag; both manifests use numeric version ${{ env.ASSET_VERSION }}"
 
       - name: Clear release build staging directories
         run: rm -rf dist dist-chrome dist-firefox
@@ -168,44 +185,58 @@ jobs:
         run: mv dist dist-firefox
 
       - name: Package Chrome
-        run: cd dist-chrome && zip -r "../CF2Git-Chrome-${{ env.VERSION }}.zip" .
+        run: cd dist-chrome && zip -r "../CF2Git-Chrome-${{ env.ASSET_VERSION }}.zip" .
 
-      - name: Package Edge (reuses Chrome build)
-        run: cp "CF2Git-Chrome-${{ env.VERSION }}.zip" "CF2Git-Edge-${{ env.VERSION }}.zip"
+      - name: Package Chromium-based (reuses Chrome build)
+        run: cp "CF2Git-Chrome-${{ env.ASSET_VERSION }}.zip" "CF2Git-chromium based-${{ env.ASSET_VERSION }}.zip"
 
       - name: Package Firefox
-        run: cd dist-firefox && zip -r "../CF2Git-Firefox-${{ env.VERSION }}.zip" .
+        run: cd dist-firefox && zip -r "../CF2Git-Firefox-${{ env.ASSET_VERSION }}.zip" .
 
       - name: Verify release artifacts
         run: |
-          ls -lh "CF2Git-Chrome-${{ env.VERSION }}.zip"
-          ls -lh "CF2Git-Edge-${{ env.VERSION }}.zip"
-          ls -lh "CF2Git-Firefox-${{ env.VERSION }}.zip"
+          test "$(find . -maxdepth 1 -type f -name 'CF2Git-*.zip' | wc -l)" -eq 3
+          ls -lh "CF2Git-Chrome-${{ env.ASSET_VERSION }}.zip"
+          ls -lh "CF2Git-chromium based-${{ env.ASSET_VERSION }}.zip"
+          ls -lh "CF2Git-Firefox-${{ env.ASSET_VERSION }}.zip"
 
       - name: Generate release body
         run: |
           RELEASE_DATE=$(date -u +"%Y-%m-%d")
           echo "RELEASE_DATE=$RELEASE_DATE" >> "$GITHUB_ENV"
-          export RELEASE_DATE
+          export VERSION ASSET_VERSION RELEASE_DATE GITHUB_REPOSITORY
 
-          gh api \
-            repos/${{ github.repository }}/releases/generate-notes \
-            -f tag_name="${{ github.ref_name }}" \
-            --jq '.body' > generated-notes.md
+          node <<'NODE'
+          const fs = require("node:fs");
+          const changelog = fs.readFileSync("docs/CHANGELOG.md", "utf8");
+          const heading = new RegExp(`^## \\[${process.env.ASSET_VERSION.replaceAll(".", "\\.")}\\](?:\\s|$)`, "m");
+          const match = heading.exec(changelog);
+          if (!match) {
+            throw new Error(`docs/CHANGELOG.md must contain a curated section for ${process.env.ASSET_VERSION}.`);
+          }
 
-          node -e "
-            const fs = require('fs');
-            const template = fs.readFileSync('.github/release-template.md', 'utf8');
-            const generated = fs.readFileSync('generated-notes.md', 'utf8');
-            const body = template
-              .replace(/\$\{VERSION\}/g, process.env.VERSION)
-              .replace(/\$\{RELEASE_DATE\}/g, process.env.RELEASE_DATE)
-              .replace(/\$\{REPOSITORY\}/g, process.env.GITHUB_REPOSITORY)
-              + '\n\n---\n\n## 📋 Automated Changelog\n\n' + generated;
-            fs.writeFileSync('release-body.md', body);
-          "
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          const sectionStart = match.index + match[0].length;
+          const remaining = changelog.slice(sectionStart);
+          const nextSection = /^## \\[[^\\]]+\\]/m.exec(remaining);
+          const summary = remaining.slice(0, nextSection ? nextSection.index : undefined).trim();
+          if (!summary) {
+            throw new Error(`The ${process.env.ASSET_VERSION} changelog section is empty.`);
+          }
+
+          const template = fs.readFileSync(".github/release-template.md", "utf8");
+          const replacements = {
+            VERSION: process.env.VERSION,
+            ASSET_VERSION: process.env.ASSET_VERSION,
+            RELEASE_DATE: process.env.RELEASE_DATE,
+            REPOSITORY: process.env.GITHUB_REPOSITORY,
+            SUMMARY: summary,
+          };
+          const body = template.replace(/\$\{([A-Z_]+)\}/g, (placeholder, key) => {
+            if (!(key in replacements)) throw new Error(`Unknown release template placeholder: ${placeholder}`);
+            return replacements[key];
+          });
+          fs.writeFileSync("release-body.md", body);
+          NODE
 
       - name: Create GitHub Release
         run: |
@@ -214,9 +245,9 @@ jobs:
             RELEASE_ARGS+=(--prerelease)
           fi
           gh release create "${{ github.ref_name }}" \
-            "CF2Git-Chrome-${{ env.VERSION }}.zip" \
-            "CF2Git-Edge-${{ env.VERSION }}.zip" \
-            "CF2Git-Firefox-${{ env.VERSION }}.zip" \
+            "CF2Git-Chrome-${{ env.ASSET_VERSION }}.zip" \
+            "CF2Git-chromium based-${{ env.ASSET_VERSION }}.zip" \
+            "CF2Git-Firefox-${{ env.ASSET_VERSION }}.zip" \
             "${RELEASE_ARGS[@]}" \
             --notes-file release-body.md \
             --title "CF2Git ${{ github.ref_name }}"

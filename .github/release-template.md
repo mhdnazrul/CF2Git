@@ -1,26 +1,20 @@
-## What's New
+# CF2Git ${VERSION}
 
-**CF2Git ${VERSION}** — released ${RELEASE_DATE}.
+Released ${RELEASE_DATE}.
 
-<!-- Summarize key changes here before each release. -->
+## Summary
 
-## 📦 Downloads
+${SUMMARY}
 
-Download the appropriate asset for your browser from the Assets section below.
+## Downloads
 
-## ⚡ Installation
+- **Chrome:** `CF2Git-Chrome-${ASSET_VERSION}.zip`
+- **Chromium-based browsers (including Edge):** `CF2Git-chromium based-${ASSET_VERSION}.zip`
+- **Firefox 140+:** `CF2Git-Firefox-${ASSET_VERSION}.zip`
 
-See the [README](https://github.com/${REPOSITORY}#installation) for installation instructions.
+## Installation
 
-## 🔄 Upgrade Notes
+- **Chrome / Chromium-based browsers:** Extract the matching ZIP and load the extracted folder as an unpacked extension from the browser's extensions page.
+- **Firefox 140+:** Extract the Firefox ZIP, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `manifest.json`.
 
-- Settings, sync state, and authentication are preserved across updates.
-- No re-authentication required unless noted in Breaking Changes.
-
-## 🛠 Breaking Changes
-
-None.
-
-## 🐛 Known Issues
-
-- See [open issues](https://github.com/${REPOSITORY}/issues) for current known issues.
+See the [installation guide](https://github.com/${REPOSITORY}#installation) for details.

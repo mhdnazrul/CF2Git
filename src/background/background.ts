@@ -8,6 +8,7 @@ import type { RetryState, SyncStorage } from "../sync";
 import { getCfStats } from "../cfstats";
 import { startScheduler } from "./scheduler";
 import { runSyncWorker } from "./syncWorker";
+import { getOAuthErrorLogDetail } from "../shared/oauthErrors";
 
 const store = createStore(new ChromeStorageService());
 
@@ -153,16 +154,17 @@ async function handleOAuthFlow(): Promise<void> {
     if (!responseUrl) throw new Error("OAuth flow returned no response URL");
 
     const params = new URL(responseUrl).searchParams;
+    const returnedState = params.get("state");
+    if (returnedState !== stored.oauthState) {
+      throw new Error("OAuth state mismatch — possible CSRF");
+    }
+
     const oauthError = params.get("error");
     if (oauthError) throw new Error(`GitHub OAuth error: ${oauthError}`);
 
     const returnedToken = params.get("token");
-    const returnedState = params.get("state");
     const username = params.get("username") || "unknown";
     if (!returnedToken) throw new Error("No access token returned from OAuth broker");
-    if (returnedState !== stored.oauthState) {
-      throw new Error("OAuth state mismatch — possible CSRF");
-    }
 
     await credentialStore.saveToken(returnedToken, username);
   } catch (error: unknown) {
@@ -172,7 +174,10 @@ async function handleOAuthFlow(): Promise<void> {
     try {
       await browserApi.storage.session.remove(["oauthVerifier", "oauthState"]);
     } catch (error: unknown) {
-      console.error("CF2Git: Failed to clear OAuth session data.", error);
+      console.error(
+        "CF2Git: Failed to clear OAuth session data.",
+        getOAuthErrorLogDetail(error),
+      );
       cleanupFailed = true;
       cleanupError = error;
     }
@@ -180,7 +185,10 @@ async function handleOAuthFlow(): Promise<void> {
 
   if (flowFailed) {
     if (cleanupFailed) {
-      console.error("CF2Git: OAuth session cleanup also failed.", cleanupError);
+      console.error(
+        "CF2Git: OAuth session cleanup also failed.",
+        getOAuthErrorLogDetail(cleanupError),
+      );
     }
     throw flowError;
   }
@@ -208,8 +216,12 @@ browserApi.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({ success: true });
       })
       .catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : String(err);
-        console.error("CF2Git: [OAuth] handleOAuthFlow threw:", message, err);
+        const message =
+          err instanceof Error ? err.message : "OAuth flow failed unexpectedly";
+        console.error(
+          "CF2Git: [OAuth] handleOAuthFlow failed.",
+          getOAuthErrorLogDetail(err),
+        );
         sendResponse({ error: message });
       });
     return true;

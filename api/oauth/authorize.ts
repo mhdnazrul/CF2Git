@@ -23,43 +23,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     code_verifier: codeVerifier,
   } = req.query;
 
-  if (
-    typeof redirectUri !== "string" ||
-    typeof extensionState !== "string" ||
-    typeof codeChallenge !== "string" ||
-    typeof codeVerifier !== "string"
-  ) {
-    return res.status(400).json({
-      error: "Missing required OAuth parameters",
-    });
-  }
-
-  if (!isValidRedirectUri(redirectUri)) {
+  if (typeof redirectUri !== "string" || !isValidRedirectUri(redirectUri)) {
     return res.status(400).json({ error: "Invalid redirect_uri" });
   }
 
-  if (!isValidExtensionState(extensionState)) {
+  if (typeof extensionState !== "string" || !isValidExtensionState(extensionState)) {
     return res.status(400).json({ error: "Invalid OAuth state" });
   }
 
+  const redirectError = (error: string) =>
+    res.redirect(
+      307,
+      new URL(
+        `?error=${encodeURIComponent(error)}&state=${encodeURIComponent(extensionState)}`,
+        redirectUri,
+      ).toString(),
+    );
+
   if (
     codeChallengeMethod !== "S256" ||
+    typeof codeChallenge !== "string" ||
+    typeof codeVerifier !== "string" ||
     !isValidCodeVerifier(codeVerifier) ||
     codeChallenge !== createPkceChallenge(codeVerifier)
   ) {
-    return res.status(400).json({ error: "Invalid PKCE parameters" });
+    return redirectError("broker_invalid_pkce");
   }
 
   const callbackUrl = getOAuthCallbackUrl();
   if (!callbackUrl) {
-    return res.status(500).json({
-      error: "OAUTH_CALLBACK_URL must be configured as an HTTPS callback URL",
-    });
+    return redirectError("broker_configuration_missing");
   }
 
   const clientId = process.env.GITHUB_CLIENT_ID;
   if (!clientId) {
-    return res.status(500).json({ error: "GITHUB_CLIENT_ID not configured" });
+    return redirectError("broker_configuration_missing");
   }
 
   const nonce = createOAuthNonce();

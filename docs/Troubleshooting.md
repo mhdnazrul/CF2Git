@@ -105,8 +105,8 @@ curl -H "Authorization: Bearer <token>" https://api.github.com/user
 
 If you cannot resolve the issue:
 
-1. Search [existing issues](https://github.com/mhdnazrul/CodeforcesSync/issues).
-2. Open a [new issue](https://github.com/mhdnazrul/CodeforcesSync/issues/new) with:
+1. Search [existing issues](https://github.com/mhdnazrul/CF2Git/issues).
+2. Open a [new issue](https://github.com/mhdnazrul/CF2Git/issues/new) with:
    - Chrome version.
    - Extension version.
    - Steps to reproduce.

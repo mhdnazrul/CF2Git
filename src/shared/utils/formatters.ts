@@ -7,6 +7,17 @@ export const sanitizeFilename = (name: string): string => {
     .replace(/\s+/g, "_");
 };
 
+export const isSafeSubdirectory = (name: string): boolean => {
+  const normalized = name.replace(/^\/+|\/+$/g, "");
+  return (
+    !name.includes("\\") &&
+    (!normalized ||
+      normalized
+        .split("/")
+        .every((segment) => segment !== "" && segment !== "." && segment !== ".."))
+  );
+};
+
 export const generateFilePath = (
   problemId: string,
   problemName: string,
@@ -20,8 +31,11 @@ export const generateFilePath = (
   const filename = `${problemId}_${sanitizedName}${ext}`;
 
   if (useSubdirectory && subdirectoryName) {
+    if (!isSafeSubdirectory(subdirectoryName)) {
+      throw new Error("Subdirectory cannot contain '.' or '..' path segments or backslashes.");
+    }
     const subDir = subdirectoryName.replace(/^\/+|\/+$/g, "");
-    return `${subDir}/${filename}`;
+    if (subDir) return `${subDir}/${filename}`;
   }
 
   return filename;

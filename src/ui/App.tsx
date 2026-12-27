@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import WelcomeScreen from "./screens/WelcomeScreen";
 import GithubAuthScreen from "./screens/GithubAuthScreen";

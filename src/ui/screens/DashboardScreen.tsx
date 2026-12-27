@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Card from "../components/Card";
@@ -116,14 +116,24 @@ export default function DashboardScreen({ onTabChange }: { onTabChange: (tab: "d
               </div>
             ) : cfStats ? (
               <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div className="flex items-center justify-between rounded-lg bg-surface-muted px-2.5 py-2">
-                    <span className="text-muted">Rating</span>
-                    <span className="font-mono font-bold">{cfStats.currentRating ?? "N/A"}{cfStats.maxRating != null ? ` (max: ${cfStats.maxRating})` : ""}</span>
+                <div className="grid grid-cols-1 gap-2">
+                  <div className="min-w-0 rounded-lg bg-surface-muted px-2.5 py-2">
+                    <p className="text-[10px] leading-4 text-muted">Rating</p>
+                    <p
+                      className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[10px] font-semibold leading-4 tracking-tight"
+                      title={`${cfStats.currentRating ?? "N/A"}${cfStats.maxRating != null ? ` (max: ${cfStats.maxRating})` : ""}`}
+                    >
+                      {cfStats.currentRating ?? "N/A"}{cfStats.maxRating != null ? ` (max: ${cfStats.maxRating})` : ""}
+                    </p>
                   </div>
-                  <div className="flex items-center justify-between rounded-lg bg-surface-muted px-2.5 py-2">
-                    <span className="text-muted">Rank</span>
-                    <span className="font-mono font-bold text-success">{cfStats.currentRank ?? "N/A"}{cfStats.maxRank ? ` (max: ${cfStats.maxRank})` : ""}</span>
+                  <div className="min-w-0 rounded-lg bg-surface-muted px-2.5 py-2">
+                    <p className="text-[10px] leading-4 text-muted">Rank</p>
+                    <p
+                      className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[10px] font-semibold leading-4 tracking-tight text-success"
+                      title={`${cfStats.currentRank ?? "N/A"}${cfStats.maxRank ? ` (max: ${cfStats.maxRank})` : ""}`}
+                    >
+                      {cfStats.currentRank ?? "N/A"}{cfStats.maxRank ? ` (max: ${cfStats.maxRank})` : ""}
+                    </p>
                   </div>
                 </div>
 

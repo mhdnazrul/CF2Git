@@ -22,10 +22,10 @@
 
 ## Quick Start
 
-1. **Download the latest release** from the [Releases page](https://github.com/mhdnazrul/CF2Git/releases) (current series: `v3.0.0`).
+1. **Download the latest release** from the [Releases page](https://github.com/mhdnazrul/CF2Git/releases) (current series: `v3.0.1`).
 2. **Extract the browser-specific ZIP:**
    - `CF2Git-Chrome-X.X.X.zip`
-   - `CF2Git-Edge-X.X.X.zip`
+   - `CF2Git-chromium based-X.X.X.zip` (Chromium-based browsers, including Edge)
    - `CF2Git-Firefox-X.X.X.zip`
 3. **Load the extracted folder into your browser:**
    - **Chrome:** `chrome://extensions` → enable **Developer mode** → **Load unpacked**
@@ -40,7 +40,7 @@
 
 ## Overview
 
-**CF2Git** is a browser extension for competitive programmers. It bridges Codeforces solving activity with GitHub by detecting accepted submissions and pushing their source code to a repository of your choice. The GitHub repository keeps its existing slug (`CodeforcesSync`) for compatibility; the extension and release ZIPs use the **CF2Git** brand.
+**CF2Git** is a browser extension for competitive programmers. It bridges Codeforces solving activity with GitHub by detecting accepted submissions and pushing their source code to a repository of your choice. The repository was previously named `CodeforcesSync`; old GitHub repository URLs redirect to this **CF2Git** project.
 
 ---
 
@@ -80,7 +80,7 @@
 ### Option 1: GitHub Releases (Recommended)
 
 1. Go to the [Releases page](https://github.com/mhdnazrul/CF2Git/releases).
-2. Download the browser-specific `CF2Git-Chrome-X.X.X.zip`, `CF2Git-Edge-X.X.X.zip`, or `CF2Git-Firefox-X.X.X.zip`.
+2. Download the browser-specific `CF2Git-Chrome-X.X.X.zip`, `CF2Git-chromium based-X.X.X.zip`, or `CF2Git-Firefox-X.X.X.zip`.
 3. Extract the ZIP file to a folder on your computer.
 4. In Chrome, open `chrome://extensions`; in Edge, open `edge://extensions`. Enable **Developer mode** and select **Load unpacked**.
 5. In Firefox 140+, open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on**, and choose `manifest.json` from the extracted folder.

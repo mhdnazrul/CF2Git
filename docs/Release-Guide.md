@@ -21,7 +21,7 @@ Update `CHANGELOG.md`:
 ### 2. Commit and Tag
 
 ```bash
-git add CHANGELOG.md
+git add docs/CHANGELOG.md
 git commit -m "chore: release v<version>"
 git tag v<version>
 git push origin <branch> --tags
@@ -41,20 +41,20 @@ Pushing the tag triggers `.github/workflows/release.yml` on `ubuntu-latest`. The
 | Build Firefox | `npm run build:firefox` | `dist/` |
 | Optimize & rename | `mv dist dist-firefox` | `dist-firefox/` |
 | Package Chrome | `zip dist-chrome` | `CF2Git-Chrome-<version>.zip` |
-| Package Edge | copy Chrome ZIP | `CF2Git-Edge-<version>.zip` |
+| Package Chromium-based | copy Chrome ZIP | `CF2Git-chromium based-<version>.zip` |
 | Package Firefox | `zip dist-firefox` | `CF2Git-Firefox-<version>.zip` |
-| Create Release | `gh release create` | GitHub Release with auto-generated notes + 3 ZIPs |
+| Create Release | `gh release create` | GitHub Release with curated changelog notes + 3 ZIPs |
 
-The release notes are generated automatically from merged pull requests and commits since the last tag. If any step fails, the workflow stops and no release is created. Monitor the run at **Actions** → **Release** in the GitHub repository.
+The release body uses the matching version section from `docs/CHANGELOG.md`; update that section before tagging. Pre-release tags may include a suffix (for example, `v3.1.0-rc.1`), while extension manifests and ZIP names use the numeric `3.1.0` version. If any step fails, the workflow stops and no release is created. Monitor the run at **Actions** → **Release** in the GitHub repository.
 
 ## Post-Release Verification
 
 ### Release Asset Verification
 
-1. Go to the [Releases page](https://github.com/mhdnazrul/CodeforcesSync/releases).
-2. Confirm the new release appears with `CF2Git-Chrome-<version>.zip`, `CF2Git-Edge-<version>.zip`, and `CF2Git-Firefox-<version>.zip`.
+1. Go to the [Releases page](https://github.com/mhdnazrul/CF2Git/releases).
+2. Confirm the new release has exactly `CF2Git-Chrome-<version>.zip`, `CF2Git-chromium based-<version>.zip`, and `CF2Git-Firefox-<version>.zip`.
 3. **Chrome ZIP**: Extract and check `manifest.json` has no `browser_specific_settings` key.
-4. **Edge ZIP**: Must be byte-identical to Chrome ZIP (`sha256sum` match).
+4. **Chromium-based ZIP**: Must be byte-identical to Chrome ZIP (`sha256sum` match).
 5. **Firefox ZIP**: Extract and check `manifest.json` contains `browser_specific_settings.gecko.id`.
 
 ### Browser Verification
@@ -133,7 +133,7 @@ Do not delete releases — users may have downloaded them and rely on checksums.
 | Lint fails | Check linter output for errors | Fix code, commit, delete and re-tag (`git tag -d v<version>; git push origin :refs/tags/v<version>`), push tag again |
 | Build fails | Check TypeScript or Vite output | Fix build error, commit, re-tag |
 | Release created but assets missing | Check workflow logs | Delete the release, re-run the workflow (if tag exists) or re-tag |
-| Release notes are incomplete | The `--generate-notes` flag compares against the last tag | Edit the release on GitHub and add missing notes manually |
+| Release notes are incomplete | The version's curated section is missing or incomplete in `docs/CHANGELOG.md` | Update the changelog and rerun the release workflow |
 
 To re-run a failed workflow:
 

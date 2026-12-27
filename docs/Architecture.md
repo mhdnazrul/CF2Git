@@ -67,7 +67,7 @@ Firefox 140+:  "background": { "scripts": ["src/background/background.ts"], "typ
 ### Lifecycle
 
 1. Extension loads → the browser starts the configured background runtime.
-2. `startScheduler()` creates a `codeforces-sync` alarm with `periodInMinutes: 1`.
+2. `startScheduler()` creates the persisted `codeforces-sync` alarm with `periodInMinutes: 1`; its legacy name is retained so upgrades reuse existing schedules.
 3. On each alarm tick, `runSyncWorker()` is called — it wires together tab queries, API fetches, source extraction, and file upload.
 4. The browser may suspend or terminate an idle MV3 background runtime; alarms or user messages wake it again.
 
@@ -179,7 +179,7 @@ The sync engine is the core orchestration layer that polls Codeforces, processes
 
 ### Sync Cycle
 
-1. **Scheduler** (`src/background/scheduler.ts`) fires a `codeforces-sync` alarm every 60 seconds.
+1. **Scheduler** (`src/background/scheduler.ts`) fires the persisted `codeforces-sync` alarm every 60 seconds (the name is retained for upgrade compatibility).
 2. **Guard checks** — if a sync is already running or the engine is in backoff, the tick is skipped.
 3. **Streak break check** — if the last accepted submission is older than 1 day, the streak resets to 0.
 4. **Credential check** — if no GitHub token, repo, or CF handle is configured, the sync aborts.

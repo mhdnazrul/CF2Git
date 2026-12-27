@@ -1,31 +1,14 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import Button from "../components/Button";
 import Footer from "../components/Footer";
 import { useApi } from "../contexts/ApiContext";
 import { safeErrorString } from "../utils/errors";
+import { getOAuthErrorLogDetail, getOAuthErrorMessage } from "../../shared/oauthErrors";
 import Logo from "../../assets/cf2git-mark.png";
 
 interface Props {
   onNext: () => void;
   onBack: () => void;
-}
-
-function friendlyOAuthError(msg: string): string {
-  if (!msg) return "Authorization failed. Please try again.";
-  const lower = msg.toLowerCase();
-  if (lower.includes("access_denied") || lower.includes("cancel")) {
-    return "Authorization was canceled.";
-  }
-  if (lower.includes("state mismatch") || lower.includes("csrf")) {
-    return "Security check failed. Please try again.";
-  }
-  if (lower.includes("configured") || lower.includes("network error") || lower.includes("fetch")) {
-    return "Could not reach the authentication server. Check your internet connection.";
-  }
-  if (lower.includes("token_exchange") || lower.includes("github")) {
-    return "GitHub returned an error during authorization.";
-  }
-  return "An unexpected error occurred. Please try again.";
 }
 
 export default function GithubAuthScreen({ onNext, onBack }: Props) {
@@ -40,7 +23,11 @@ export default function GithubAuthScreen({ onNext, onBack }: Props) {
       await connectGitHub();
       onNext();
     } catch (err: unknown) {
-      setError(friendlyOAuthError(safeErrorString(err)));
+      console.error(
+        "CF2Git: GitHub authorization failed.",
+        getOAuthErrorLogDetail(err),
+      );
+      setError(getOAuthErrorMessage(safeErrorString(err)));
     } finally {
       setLoading(false);
     }

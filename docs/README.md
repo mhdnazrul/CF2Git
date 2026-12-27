@@ -37,7 +37,6 @@
 | Document | Description |
 |----------|-------------|
 | [Engineering Constitution](ENGINEERING_CONSTITUTION.md) | Project rules and standards for contributors |
-| [Architecture Migration](AMS.md) | 12-phase migration plan (completed) |
 
 ### Architecture Decision Records
 

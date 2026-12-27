@@ -5,6 +5,22 @@ All notable changes to CF2Git are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.1] - 2026-12-27
+
+### Security
+
+- Stop logging the settings object after a storage-write failure, avoiding accidental exposure of the GitHub token.
+
+### Fixed
+
+- Reject `.` and `..` path segments and backslashes in repository subdirectories.
+- Render Codeforces Rating and Rank as stacked, two-line cards in the popup.
+
+### Changed
+
+- Complete the CF2Git rebrand across repository links, badges, documentation, and release assets while retaining the Firefox Gecko ID and persisted sync alarm name.
+- Validate release tags and inject strict numeric manifest versions; generate curated changelog notes and publish exactly three browser ZIP assets.
+
 ## [Unreleased]
 
 ### Added

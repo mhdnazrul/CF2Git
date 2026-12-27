@@ -26,7 +26,7 @@ Read the [Engineering Constitution](docs/ENGINEERING_CONSTITUTION.md) before sta
 ### Setup
 
 ```bash
-git clone https://github.com/mhdnazrul/CodeforcesSync.git CF2Git
+git clone https://github.com/mhdnazrul/CF2Git.git CF2Git
 cd CF2Git
 npm install
 npm run build           # Chrome / Edge
@@ -102,4 +102,4 @@ There is no test suite currently. When contributing:
 
 ## Questions?
 
-Open a [discussion](https://github.com/mhdnazrul/CodeforcesSync/discussions) or check [SUPPORT.md](docs/SUPPORT.md).
+Open a [discussion](https://github.com/mhdnazrul/CF2Git/discussions) or check [SUPPORT.md](docs/SUPPORT.md).

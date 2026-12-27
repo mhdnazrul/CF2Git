@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { browserApi } from "../../platform/browser";
 import Button from "../components/Button";
 import Input from "../components/Input";

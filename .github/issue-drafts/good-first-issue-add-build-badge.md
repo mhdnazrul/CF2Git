@@ -18,7 +18,7 @@ The README has badges for version, license, TypeScript version, React version, s
 Suggested format:
 
 ```
-<a href="https://github.com/mhdnazrul/CodeforcesSync/actions"><img src="https://img.shields.io/github/actions/workflow/status/mhdnazrul/CodeforcesSync/release.yml?style=for-the-badge&logo=github" alt="Build Status"/></a>
+<a href="https://github.com/mhdnazrul/CF2Git/actions"><img src="https://img.shields.io/github/actions/workflow/status/mhdnazrul/CF2Git/release.yml?style=for-the-badge&logo=github" alt="CF2Git Build Status"/></a>
 ```
 
 4. Verify the badge renders correctly by viewing the README on your fork.

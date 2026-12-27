@@ -1,4 +1,3 @@
-import React from "react";
 import Button from "../components/Button";
 import Footer from "../components/Footer";
 import Logo from "../../assets/cf2git-mark.png";

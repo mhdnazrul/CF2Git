@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Card from "../components/Card";
@@ -6,6 +6,7 @@ import Button from "../components/Button";
 import Input from "../components/Input";
 import { useApi } from "../contexts/ApiContext";
 import { safeErrorString, validateGithubRepo, extractRepoName } from "../utils/errors";
+import { isSafeSubdirectory } from "../../shared/utils/formatters";
 
 export default function SettingsScreen({ onTabChange }: { onTabChange: (tab: "dashboard" | "settings" | "welcome") => void }) {
   const { settings, saveSettings, resetAll } = useApi();
@@ -14,6 +15,7 @@ export default function SettingsScreen({ onTabChange }: { onTabChange: (tab: "da
   const [loading, setLoading] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"" | "saved" | "error">("");
   const [urlError, setUrlError] = useState("");
+  const [subdirError, setSubdirError] = useState("");
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -26,6 +28,11 @@ export default function SettingsScreen({ onTabChange }: { onTabChange: (tab: "da
       setUrlError(validationError);
       return;
     }
+    if (!isSafeSubdirectory(subdir)) {
+      setSubdirError("Subdirectory cannot contain '.' or '..' path segments or backslashes.");
+      return;
+    }
+    setSubdirError("");
     setLoading(true);
     try {
       await saveSettings({ githubRepo: extractRepoName(repoUrl), subdirectoryName: subdir, useSubdirectory: !!subdir });
@@ -125,8 +132,9 @@ export default function SettingsScreen({ onTabChange }: { onTabChange: (tab: "da
             <Input
               label="Subdirectory (optional)"
               value={subdir}
-              onChange={(e) => setSubdir(e.target.value)}
+              onChange={(e) => { setSubdir(e.target.value); setSubdirError(""); }}
               placeholder="solutions/codeforces"
+              error={!isSafeSubdirectory(subdir) ? "Use folder names without '.' or '..' segments or backslashes." : subdirError}
             />
 
             <button

@@ -1,4 +1,3 @@
-import React from "react";
 import { browserApi } from "../../platform/browser";
 import { useTheme } from "../theme";
 import Button from "./Button";

@@ -1,10 +1,11 @@
-import React, { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { browserApi } from "../../platform/browser";
 import Button from "../components/Button";
 import Input from "../components/Input";
 import Footer from "../components/Footer";
 import { useApi } from "../contexts/ApiContext";
 import { safeErrorString, validateGithubRepo } from "../utils/errors";
+import { isSafeSubdirectory } from "../../shared/utils/formatters";
 
 function parseOwnerRepo(input: string): { owner: string; repo: string } | null {
   const trimmed = input.trim();
@@ -92,6 +93,10 @@ export default function RepositorySetupScreen({ onNext, onBack }: Props) {
 
   const handleFinish = async () => {
     if (validated !== "valid") return;
+    if (!isSafeSubdirectory(subdir)) {
+      setError("Subdirectory cannot contain '.' or '..' path segments or backslashes.");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -172,7 +177,8 @@ export default function RepositorySetupScreen({ onNext, onBack }: Props) {
               label="Subdirectory (optional)"
               placeholder="solutions/codeforces"
               value={subdir}
-              onChange={(e) => setSubdir(e.target.value)}
+              error={!isSafeSubdirectory(subdir) ? "Use folder names without '.' or '..' segments or backslashes." : undefined}
+              onChange={(e) => { setSubdir(e.target.value); setError(""); }}
             />
           </div>
 

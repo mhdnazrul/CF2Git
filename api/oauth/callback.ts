@@ -26,9 +26,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const callbackUrl = getOAuthCallbackUrl();
   if (!callbackUrl) {
-    return res.status(500).json({
-      error: "OAUTH_CALLBACK_URL must be configured as an HTTPS callback URL",
-    });
+    return res.redirect(
+      307,
+      buildExtensionRedirectUrl(flow.redirectUri, {
+        error: "broker_configuration_missing",
+        state: flow.extensionState,
+      }),
+    );
   }
 
   if (oauthError) {
@@ -55,7 +59,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const clientId = process.env.GITHUB_CLIENT_ID;
   const clientSecret = process.env.GITHUB_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
-    return res.status(500).json({ error: "GitHub OAuth credentials not configured" });
+    return res.redirect(
+      307,
+      buildExtensionRedirectUrl(flow.redirectUri, {
+        error: "broker_configuration_missing",
+        state: flow.extensionState,
+      }),
+    );
   }
 
   let token: string;

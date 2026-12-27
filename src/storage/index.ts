@@ -79,7 +79,7 @@ export function createStore(storage: StorageService) {
         e instanceof Error
           ? `CF2Git: Storage write error: ${e.message}`
           : "CF2Git: Storage write error: Unknown error";
-      console.error(msg, settings);
+      console.error(msg);
       throw new Error(msg);
     }
   }
